@@ -1,5 +1,10 @@
 # 变更记录
 
+## 0.13.1
+
+- **兼容 DSH 0.3.0-rc.1**：`engines.dsh` 改为 `^0.2.2-rc.3 || ^0.3.0-rc.1`，保留原 0.2.2-rc.3–0.2.x 支持并新增 0.3.0-rc.1–0.3.x。用并集而非单一宽范围，是因为 semver 只在相同 `(major,minor,patch)` 元组内纳入预发布版本：`>=0.2.2-rc.3 <0.4.0-0` 会拒绝 0.3.0-rc.1。对照已安装 DSH 0.3.0-rc.1 的升级指南（v0.2.2-rc.3 至 v0.3.0-alpha.1），没有条目触及本插件使用的插槽（`conversation.composer.dock`、`conversation.input.dock`、`conversation.input.right`、`settings.section`）、`webServer.register`、`window.__ModuleLoader__` 或 schemastery；客户端与 Host 代码无需改动。
+- README 与七语插件卡片的支持范围说明同步到新范围。功能、配置、存储键与插件行为不变。
+
 ## 0.13.0
 
 - **图标库扩充到 28 个，以代码/开发类为主**：在原有 12 个之外新增 16 个——`braces`、`brackets`、`commit`、`branch`、`database`、`server`、`cloud`、`chip`、`package`、`file-code`、`folder`、`key`、`lock`、`shield`、`flask`、`link`。全部沿用同一套 24px 网格、发丝描边与 `currentColor`；图标面板按 26px 方格自动换行，不新增设置项或存储键。

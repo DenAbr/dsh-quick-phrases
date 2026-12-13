@@ -40,7 +40,7 @@
 
 ## 安装
 
-前置：DSH 桌面端或 Web 端，支持版本 `^0.2.2-rc.3`（0.2.2-rc.3 起，不含 0.3.0 及以上）——与包内 `engines.dsh` 及市场索引 `versions[].engines.dsh` 一致。分类为**界面增强（UI Enhancements）**。插件没有运行时依赖，也没有构建步骤。
+前置：DSH 桌面端或 Web 端，支持版本 `^0.2.2-rc.3 || ^0.3.0-rc.1`（0.2.2-rc.3–0.2.x 及 0.3.0-rc.1–0.3.x）——与包内 `engines.dsh` 及市场索引 `versions[].engines.dsh` 一致。分类为**界面增强（UI Enhancements）**。插件没有运行时依赖，也没有构建步骤。
 
 **方式 A（npm，推荐）**
 
