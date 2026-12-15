@@ -107,6 +107,7 @@ const stores = new Map()
 const lastCleanups = new Map()
 const refsByRender = new Map()
 const domRefs = new Set()
+const hookCounts = new Map()
 let cells = []
 let cursor = 0
 let pendingEffects = []
@@ -137,6 +138,7 @@ function metricsRefOf(name) {
 function render(name, component, props) {
   beginRender(name)
   const tree = component(props)
+  hookCounts.set(name, cursor)
   const previous = lastCleanups.get(name) ?? []
   previous.forEach((cleanup) => cleanup())
   const cleanups = []
@@ -1915,6 +1917,42 @@ assert.ok(
   nodes.some((n) => n.type === 'a' && hasClass(n, 'dqp-star-link') && textOf(n).includes(t('manager.starLink'))),
   'the star link is present on a narrow screen',
 )
+
+/* realtime regression: hook count must stay constant across hide/show + placement moves. */
+widthFit.reset()
+dom.rowWidth = 1000
+placementPicker = selectById(render('manager', sectionReg.component, { t }), 'dqp-placement')
+placementPicker.props.onChange({ target: { value: 'composer-dock' } })
+rowModeSelect().props.onChange({ target: { value: 'full' } })
+
+render('dock-live', dockReg.component, dockProps)
+const visibleHooks = hookCounts.get('dock-live')
+assert.ok(visibleHooks > 0, 'the visible row consumes hooks')
+
+rowModeSelect().props.onChange({ target: { value: 'hidden' } })
+assert.equal(render('dock-live', dockReg.component, dockProps), null, 'hidden row renders nothing')
+assert.equal(hookCounts.get('dock-live'), visibleHooks, 'hiding the row keeps the hook count unchanged')
+
+rowModeSelect().props.onChange({ target: { value: 'full' } })
+render('dock-live', dockReg.component, dockProps)
+assert.equal(hookCounts.get('dock-live'), visibleHooks, 'unhiding restores the same hook count')
+
+placementPicker = selectById(render('manager', sectionReg.component, { t }), 'dqp-placement')
+placementPicker.props.onChange({ target: { value: 'input-dock' } })
+assert.equal(render('dock-live', dockReg.component, dockProps), null, 'the old slot renders nothing after a move')
+assert.equal(hookCounts.get('dock-live'), visibleHooks, 'moving slots keeps the hook count unchanged')
+
+placementPicker = selectById(render('manager', sectionReg.component, { t }), 'dqp-placement')
+placementPicker.props.onChange({ target: { value: 'composer-dock' } })
+
+/* adding one phrase must show up on the very next render of the mounted row */
+const beforeAdd = byClass(render('dock-live', dockReg.component, dockProps), 'dqp-chip').length
+const growList = stored().concat([{ id: 'live-new', label: '新短语', text: 'live-text', icon: '', hidden: false }])
+setPhrases(growList)
+const afterAdd = byClass(render('dock-live', dockReg.component, dockProps), 'dqp-chip')
+assert.equal(afterAdd.length, beforeAdd + 1, 'a newly added phrase appears on the next render')
+assert.ok(afterAdd.some((c) => c.props['data-dqp-phrase-id'] === 'live-new'), 'the new phrase has its own chip')
+setPhrases(originalList)
 
 console.log('PASS — click-to-send, dock chips, width-fit shedding, folding, four-state row mode including group, phrase icons, complete hiding, manage entry modes, border option, per-phrase hiding, manager CRUD, reorder, persistence, reset and settings jump behave')
 console.log('PASS — narrow-screen manager keeps every dropdown, label, hint, phrase control, preview, count, footer and star link, with a matching @media (max-width:560px) rule set')
