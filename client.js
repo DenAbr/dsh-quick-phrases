@@ -2295,6 +2295,7 @@ window.__ModuleLoader__.load({
         var maxCount = useMaxCount()
         var overflow = useOverflowMode()
         var collapseEntry = useCollapseEntry()
+        var border = useChipBorder()
         var densitySpec = DENSITY_SPECS[chipDensity] || DENSITY_SPECS.standard
         var peekState = React.useState(false)
         var peeked = peekState[0]
@@ -2499,7 +2500,6 @@ window.__ModuleLoader__.load({
           }
         }
 
-        var border = useChipBorder()
         var rowClass = 'dqp-dock dqp-density-' + chipDensity + ' dqp-overflow-' + overflow
         if (spec.compact) rowClass += ' dqp-dock-tool'
         if (spec.inset) rowClass += ' dqp-dock-inset'
