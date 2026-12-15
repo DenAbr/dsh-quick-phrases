@@ -1,5 +1,9 @@
 # 变更记录
 
+## 0.13.2
+
+- **确认兼容 DSH 0.3.0-rc.2**：已安装的 DSH 0.3.0-rc.2 落在现有 `engines.dsh` 范围 `^0.2.2-rc.3 || ^0.3.0-rc.1` 内，范围无需改动；插件的插槽、`webServer.register` 与配置字段未发现变化，客户端与 Host 代码保持不变。
+
 ## 0.13.1
 
 - **兼容 DSH 0.3.0-rc.1**：`engines.dsh` 改为 `^0.2.2-rc.3 || ^0.3.0-rc.1`，保留原 0.2.2-rc.3–0.2.x 支持并新增 0.3.0-rc.1–0.3.x。用并集而非单一宽范围，是因为 semver 只在相同 `(major,minor,patch)` 元组内纳入预发布版本：`>=0.2.2-rc.3 <0.4.0-0` 会拒绝 0.3.0-rc.1。对照已安装 DSH 0.3.0-rc.1 的升级指南（v0.2.2-rc.3 至 v0.3.0-alpha.1），没有条目触及本插件使用的插槽（`conversation.composer.dock`、`conversation.input.dock`、`conversation.input.right`、`settings.section`）、`webServer.register`、`window.__ModuleLoader__` 或 schemastery；客户端与 Host 代码无需改动。
