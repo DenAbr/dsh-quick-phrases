@@ -1,5 +1,9 @@
 # 变更记录
 
+## 0.13.4
+
+- **确认兼容 DSH 0.3.0-rc.3**：本机已安装、npm 已发布的最新 DSH 为 0.3.0-rc.3，落在现有 `engines.dsh` 范围 `^0.2.2-rc.3 || ^0.3.0-rc.1` 内（semver 校验通过），范围无需改动。对照 v0.3.0-rc.2 → rc.3 升级指南（Chat 模式工具、computer-use 技能默认注册、CUA 默认开启、原生构建产物清理），没有条目触及本插件使用的 `conversation.composer.dock`、`conversation.input.dock`、`conversation.input.right`、`settings.section`、`settings.section.icon` 插槽，也没有触及 `window.__ModuleLoader__`、`webServer.register` 或 schemastery；客户端与 Host 代码无需改动。已用 rc.3 重跑 `node --check`（client.js / index.js）、`test/smoke.mjs` 与 JSON 校验，全部通过；用 rc.3 自带 Node 直接加载 `index.js`，`Config` / `CONFIG_PATH` / `apply` 均可导出。
+
 ## 0.13.3
 
 - **修复新加快捷词 / 隐藏后界面不实时刷新**：`Chips` 组件把 `useChipBorder()` 误放在两处提前 `return null`（位置不匹配、整排隐藏）之后，违反 React Hooks 规则——隐藏或切换位置时 hook 数量从 20 变成 19，React 放弃本次更新，导致新短语或隐藏状态要等到下次重挂载才显示。已把该 hook 上移到其余 hook 一起无条件调用；`test/smoke.mjs` 增加 hook 数量恒定与「新增短语下一帧即显示」的回归断言。
