@@ -93,6 +93,16 @@ Open **Settings → Quick phrases**. The page has two layers: eleven behaviour o
 
 > **Tip · Small-screen design polish**: on narrow screens (≤560px) the manager only refines layout — labels sit beside their dropdowns, explanations stay complete, touch targets grow (textarea 44px), section buttons share a row, margins tighten and long text wraps anywhere; **no element is removed and no behaviour changes** (a different mechanism from the row's width-based shedding above).
 
+### Global and project
+
+Phrases have two levels, **Global** and the **current project**, switched by the segmented tabs at the top of the phrase panel:
+
+- **Global**: shown in every session; the two defaults `继续` / `发版` are global, and **Restore default phrases** only restores the two built-ins here.
+- **Project**: shown only in the current project; the project name appears next to the tabs (the workspace title, or the folder name when there is none), and project phrases are saved separately per project path.
+- Manage, add, delete, hide, icon and drag / ↑ / ↓ reorder all act on the selected level only; **Clear phrases** clears only the current level, and the project tab has no **Restore default phrases** button.
+- The row shows the merged result: **project phrases first, global phrases after**, each level in its own list order; the merged list then goes through the existing hide, maximum-visible, width-fit and auto-fold rules. With no project phrases, only global phrases remain.
+- When no current project is detected (or the page is opened from an entry without a project), the project tab is disabled with a hint and only Global is available.
+
 **Behaviour options** (applied on selection, no restart needed). Values, default and effect of all eleven:
 
 | Option | Values | Default | Effect |
@@ -118,12 +128,13 @@ Open **Settings → Quick phrases**. The page has two layers: eleven behaviour o
 - **Chip preview**: each card shows the resulting chip and its character count, so a too-wide label is obvious before you send anything.
 - **Eye**: hide or restore that phrase. A hidden phrase leaves the row while its card stays in the manager with a "Hidden" badge.
 - **✕**: the first click only arms the delete ("Confirm"), a second click within four seconds removes the phrase.
-- **Add phrase** appends an empty card and focuses its caption. There are three maintenance actions — **Restore default phrases** (restores the two built-ins), **Clear phrases** (removes them all; greyed out when the list is empty) and **Restore all settings** (returns the eleven options to Host Config / built-in defaults without touching the phrases). Each arms on the first click and runs on the second.
+- **Add phrase** appends an empty card to the current level and focuses its caption. There are three maintenance actions — **Restore default phrases** (global tab only; restores the two built-ins), **Clear phrases** (removes the current level only; greyed out when that list is empty) and **Restore all settings** (returns the eleven options to Host Config / built-in defaults without touching phrases at either level). Each arms on the first click and runs on the second.
 
 Changes save and apply immediately, no restart. The list lives in local browser storage (`localStorage`), scoped to the DSH Web origin — a different machine or cleared site data loses it. Each state maps to a key:
 
 ```text
 dsh.quick-phrases.v1             phrase list (id / label / text / hidden / icon)
+dsh.quick-phrases.projects.v1    project phrases ({ "<project path>": Phrase[] }, non-empty arrays only)
 dsh.quick-phrases.placement.v1   position
 dsh.quick-phrases.click.v1       click behaviour
 dsh.quick-phrases.collapsed.v1   folded state

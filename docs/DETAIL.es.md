@@ -78,6 +78,16 @@ Abre **Ajustes → Frases rápidas**. La página tiene dos partes: arriba, once 
 
 > **Mejora de diseño en pantallas estrechas**: en pantallas estrechas (≤560px) el administrador solo ajusta el diseño: la etiqueta va junto al desplegable, las explicaciones se conservan completas, los objetivos táctiles crecen (textarea de 44px), los botones de sección comparten fila, los márgenes se reducen y el texto largo se ajusta en cualquier punto; **no se elimina ningún elemento ni cambia la función** (mecanismo distinto del descarte por anchura de la fila, descrito más arriba).
 
+### Global y proyecto
+
+Las frases tienen dos niveles, **Global** y el **proyecto actual**, que se cambian con las pestañas segmentadas de la parte superior del panel de frases:
+
+- **Global**: se ve en todas las sesiones; las dos frases predeterminadas `继续` / `发版` son globales, y **Restaurar frases predeterminadas** solo restaura esas dos integradas aquí.
+- **Proyecto**: solo aparece en el proyecto actual; junto a las pestañas se muestra el nombre del proyecto (el título del espacio de trabajo o, si no lo hay, el nombre de la carpeta), y las frases del proyecto se guardan por separado según la ruta del proyecto.
+- Gestionar, añadir, eliminar, ocultar, icono y arrastrar / ↑ / ↓ para ordenar actúan solo sobre el nivel seleccionado; **Vaciar frases** vacía únicamente el nivel actual, y la pestaña de proyecto no ofrece **Restaurar frases predeterminadas**.
+- La fila muestra el resultado combinado: **primero las frases del proyecto, después las globales**, cada nivel en su propio orden de lista; el resultado pasa después por las reglas existentes de ocultación, máximo visible, ajuste de ancho y plegado automático. Si no hay frases de proyecto, solo quedan las globales.
+- Si no se detecta un proyecto actual (o la página se abre desde una entrada sin proyecto), la pestaña de proyecto queda desactivada con un aviso y solo está disponible Global.
+
 **Ajustes de comportamiento** (se aplican al seleccionarlos, sin reiniciar). Valores, valor predeterminado y efecto de los once:
 
 | Opción | Valores | Valor predeterminado | Efecto |
@@ -103,12 +113,13 @@ Abre **Ajustes → Frases rápidas**. La página tiene dos partes: arriba, once 
 - **Vista previa del botón**: al pie de cada tarjeta se muestra en tiempo real cómo queda el botón y cuántos caracteres envía, para comprobar si la etiqueta es demasiado ancha.
 - **Ojo**: oculta o restaura esa frase. Al ocultarla, el botón desaparece de la fila y la tarjeta permanece en el administrador con una insignia «已隐藏».
 - **✕**: el primer clic solo cambia el botón a «Confirmar»; hay que hacer clic de nuevo en menos de cuatro segundos para borrar de verdad y evitar borrados accidentales.
-- **Añadir frase**: agrega una tarjeta vacía y coloca el cursor en la etiqueta. Hay tres acciones de mantenimiento: **Restaurar frases predeterminadas** (restaura las dos integradas), **Vaciar frases** (las elimina todas; el botón se atenúa cuando la lista está vacía) y **Restaurar todos los ajustes** (devuelve los once ajustes a Host Config / valores integrados sin tocar las frases). Las tres entran en estado de confirmación con un clic y se ejecutan con el segundo.
+- **Añadir frase**: agrega una tarjeta vacía en el nivel actual y coloca el cursor en la etiqueta. Hay tres acciones de mantenimiento: **Restaurar frases predeterminadas** (solo en la pestaña Global; restaura las dos integradas), **Vaciar frases** (elimina solo el nivel actual; el botón se atenúa cuando esa lista está vacía) y **Restaurar todos los ajustes** (devuelve los once ajustes a Host Config / valores integrados sin tocar las frases de ningún nivel). Las tres entran en estado de confirmación con un clic y se ejecutan con el segundo.
 
 Los cambios se guardan y aplican al instante, sin reiniciar. Las frases se guardan en el almacenamiento local del navegador (`localStorage`), con el aislamiento de almacenamiento web de DSH: al cambiar de equipo o borrar los datos del sitio se pierden. Cada estado corresponde a una clave:
 
 ```text
 dsh.quick-phrases.v1             lista de frases (id / label / text / hidden / icon)
+dsh.quick-phrases.projects.v1    frases del proyecto ({ "<ruta del proyecto>": Phrase[] }, solo matrices no vacías)
 dsh.quick-phrases.placement.v1   posición
 dsh.quick-phrases.click.v1       comportamiento al hacer clic
 dsh.quick-phrases.collapsed.v1   estado plegado

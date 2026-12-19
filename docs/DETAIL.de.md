@@ -78,6 +78,16 @@ Eine einzelne Phrase lässt sich im Verwaltungsbereich über den **Augen**-Schal
 
 > **Optimierung für kleine Bildschirme**: Auf schmalen Bildschirmen (≤560px) wird im Verwalter nur das Layout angepasst — Beschriftung und Dropdown stehen in einer Zeile, Erklärungen bleiben vollständig, Touch-Ziele werden größer (textarea 44px), Abschnittsbuttons teilen sich eine Zeile, Ränder werden enger und langer Text umbricht an beliebiger Stelle; **es wird kein Element entfernt und keine Funktion geändert** (ein anderer Mechanismus als das breitenbasierte Ausblenden der Zeile, siehe oben).
 
+### Global und Projekt
+
+Phrasen gibt es auf zwei Ebenen, **Global** und das **aktuelle Projekt**, zwischen denen die segmentierten Register oben im Phrasenpanel wechseln:
+
+- **Global**: in allen Sitzungen sichtbar; die beiden Standardphrasen `继续` / `发版` sind global, und **Standardphrasen wiederherstellen** stellt nur diese beiden integrierten hier wieder her.
+- **Projekt**: nur im aktuellen Projekt sichtbar; neben den Registern wird der Projektname angezeigt (der Workspace-Titel, sonst der Name des Verzeichnisses), und Projektphrasen werden getrennt nach Projektpfad gespeichert.
+- Verwalten, Hinzufügen, Löschen, Ausblenden, Symbol sowie Ziehen / ↑ / ↓ zum Sortieren wirken nur auf die ausgewählte Ebene; **Phrasen leeren** leert nur die aktuelle Ebene, und im Projekt-Register gibt es keine Schaltfläche **Standardphrasen wiederherstellen**.
+- Die Zeile zeigt das zusammengeführte Ergebnis: **zuerst die Projektphrasen, danach die globalen**, jede Ebene in ihrer eigenen Listenreihenfolge; danach greifen die bestehenden Regeln für Ausblenden, maximale Sichtbarkeit, Breitenanpassung und automatisches Einklappen. Ohne Projektphrasen bleiben nur die globalen.
+- Wird kein aktuelles Projekt erkannt (oder wird die Seite über einen Einstieg ohne Projekt geöffnet), ist das Projekt-Register mit einem Hinweis deaktiviert und nur Global verfügbar.
+
 **Verhaltensoptionen** (gelten sofort nach Auswahl, kein Neustart nötig). Werte, Standardwert und Wirkung der elf Optionen:
 
 | Option | Werte | Standardwert | Wirkung |
@@ -103,12 +113,13 @@ Eine einzelne Phrase lässt sich im Verwaltungsbereich über den **Augen**-Schal
 - **Schaltflächenvorschau**: Am unteren Rand jeder Karte siehst du in Echtzeit, wie die Schaltfläche aussieht und wie viele Zeichen sie sendet — so erkennst du eine zu breite Beschriftung rechtzeitig.
 - **Auge**: Verbirgt oder stellt diese Phrase wieder her. Verborgen verschwindet die Schaltfläche aus der Zeile, während die Karte mit dem Abzeichen „已隐藏" im Verwaltungsbereich bleibt.
 - **✕**: Der erste Klick verwandelt die Schaltfläche nur in „Bestätigen"; erst ein zweiter Klick innerhalb von vier Sekunden löscht die Phrase wirklich und verhindert versehentliches Löschen.
-- **Phrase hinzufügen** fügt eine leere Karte an und setzt den Cursor auf die Beschriftung. Drei Wartungsaktionen: **Standardphrasen wiederherstellen** (stellt die zwei integrierten wieder her), **Phrasen leeren** (entfernt alle; bei leerer Liste ist die Schaltfläche ausgegraut) und **Alle Einstellungen zurücksetzen** (setzt die elf Optionen auf Host Config / integrierte Standardwerte zurück, ohne die Phrasen anzutasten). Jede wechselt beim ersten Klick in den Bestätigungszustand und führt beim zweiten aus.
+- **Phrase hinzufügen** fügt eine leere Karte in der aktuellen Ebene an und setzt den Cursor auf die Beschriftung. Drei Wartungsaktionen: **Standardphrasen wiederherstellen** (nur im Register Global; stellt die zwei integrierten wieder her), **Phrasen leeren** (entfernt nur die aktuelle Ebene; bei leerer Liste dort ist die Schaltfläche ausgegraut) und **Alle Einstellungen zurücksetzen** (setzt die elf Optionen auf Host Config / integrierte Standardwerte zurück, ohne Phrasen einer Ebene anzutasten). Jede wechselt beim ersten Klick in den Bestätigungszustand und führt beim zweiten aus.
 
 Änderungen werden sofort gespeichert und angewendet, ohne Neustart. Die Phrasen liegen im lokalen Browserspeicher (`localStorage`), entsprechend der Web-Speicher-Isolation von DSH — ein anderer Rechner oder gelöschte Websitedaten lassen sie verloren gehen. Jeder Zustand entspricht einem Schlüssel:
 
 ```text
 dsh.quick-phrases.v1             Phrasenliste (id / label / text / hidden / icon)
+dsh.quick-phrases.projects.v1    Projektphrasen ({ "<Projektpfad>": Phrase[] }, nur nichtleere Arrays)
 dsh.quick-phrases.placement.v1   Position
 dsh.quick-phrases.click.v1       Klickverhalten
 dsh.quick-phrases.collapsed.v1   Einklappzustand
