@@ -81,11 +81,14 @@
 
 ## 存储键
 
-改动即时保存、即时生效，无需重启。短语保存在本机浏览器存储里（`localStorage`），按 DSH 的 Web 端存储隔离，换机器或清空站点数据会丢失。十四项状态对应键如下：
+改动即时保存、即时生效，无需重启。短语保存在本机浏览器存储里（`localStorage`），按 DSH 的 Web 端存储隔离，换机器或清空站点数据会丢失。十五项状态对应键如下：
+
+短语分「全局 / 项目」两级：全局短语沿用原有的 `dsh.quick-phrases.v1`（原格式不变，原有短语自动视为全局，默认两条「继续」「发版」属于全局）；项目短语存在 `dsh.quick-phrases.projects.v1`，值为 `{ "<项目路径>": Phrase[] }`，只保存非空项目数组。项目键取当前会话 cwd（取不到时回退 workspace path，去掉尾部斜杠），项目显示名取 workspace 标题，没有标题时用目录名。短语行合并时当前项目级短语在前、全局短语在后，两级都经过原有的 text 非空 / 单条 hidden 过滤，再套用最多显示、宽度拟合、自动收起等既有显示逻辑；没有新增显示设置项。未识别到当前项目时项目档不可用。
 
 | 键 | 内容 | 取值 |
 | --- | --- | --- |
 | `dsh.quick-phrases.v1` | 短语列表（id / label / text / hidden / icon） | 数组结构 |
+| `dsh.quick-phrases.projects.v1` | 项目短语列表，按项目路径分组（只保存非空项目数组） | 对象结构 `{ "<项目路径>": Phrase[] }` |
 | `dsh.quick-phrases.placement.v1` | 显示位置 | 输入框下方 / 输入框上方 / 工具行右侧 |
 | `dsh.quick-phrases.click.v1` | 点按行为 | 直接发送 / 填入输入框 |
 | `dsh.quick-phrases.collapsed.v1` | 收起状态 | `1` / `0` |

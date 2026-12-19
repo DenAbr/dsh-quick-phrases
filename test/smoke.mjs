@@ -1954,5 +1954,571 @@ assert.equal(afterAdd.length, beforeAdd + 1, 'a newly added phrase appears on th
 assert.ok(afterAdd.some((c) => c.props['data-dqp-phrase-id'] === 'live-new'), 'the new phrase has its own chip')
 setPhrases(originalList)
 
+/* ---------------- global / project phrase scopes ---------------- */
+
+{
+  const PROJECTS_KEY = 'dsh.quick-phrases.projects.v1'
+  const projectsRaw = () => localStorage.getItem(PROJECTS_KEY)
+  const projectsStored = () => {
+    const raw = projectsRaw()
+    return raw === null ? {} : JSON.parse(raw)
+  }
+  const setProjectsRaw = (raw) => {
+    if (raw === null) localStorage.removeItem(PROJECTS_KEY)
+    else localStorage.setItem(PROJECTS_KEY, raw)
+    for (const fn of storageListeners) fn({ key: PROJECTS_KEY })
+  }
+  const setProjects = (value) => setProjectsRaw(JSON.stringify(value))
+
+  const globalRows = [
+    { id: 'sg1', label: '全局一', text: 'global-one', icon: '', hidden: false },
+    { id: 'sg2', label: '全局二', text: 'global-two', icon: '', hidden: false },
+  ]
+  const projectFixtures = {
+    '/repo/alpha': [
+      { id: 'sa1', label: 'Alpha 一', text: 'alpha-one', icon: '', hidden: false },
+      { id: 'sa2', label: 'Alpha 二', text: 'alpha-two', icon: '', hidden: false },
+    ],
+    '/repo/beta': [
+      { id: 'sb1', label: 'Beta 一', text: 'beta-one', icon: '', hidden: false },
+    ],
+    '/repo/from-workspace': [
+      { id: 'sw1', label: 'Workspace 一', text: 'workspace-one', icon: '', hidden: false },
+    ],
+    '/': [
+      { id: 'sr1', label: 'Root 一', text: 'root-one', icon: '', hidden: false },
+    ],
+    'C:\\': [
+      { id: 'sd1', label: 'Drive 一', text: 'drive-one', icon: '', hidden: false },
+    ],
+  }
+  const sessionsFixture = {
+    byId: {
+      's-alpha': { id: 's-alpha', cwd: '/repo/alpha/' },
+      's-beta': { id: 's-beta', cwd: '/repo/beta' },
+      's-ws': { id: 's-ws', cwd: '   ' },
+      's-ws2': { id: 's-ws2' },
+      's-root': { id: 's-root', cwd: '/' },
+      's-drive': { id: 's-drive', cwd: 'C:\\' },
+    },
+  }
+  const workspacesFixture = {
+    items: [
+      { id: 'w-alpha', title: ' Alpha Workspace ', path: '/ignored/path', sessionIds: ['s-alpha'] },
+      { id: 'w-beta', title: '', path: '/repo/beta/', sessionIds: ['s-beta'] },
+      { id: 'w-fallback', title: ' Fallback Title ', path: '/repo/from-workspace/', sessionIds: ['s-ws'] },
+      { id: 'w-fallback-empty', title: '   ', path: '/repo/from-workspace/', sessionIds: ['s-ws2'] },
+      { id: 'w-root', title: '', path: '/', sessionIds: ['s-root'] },
+      { id: 'w-drive', title: '', path: 'C:\\', sessionIds: ['s-drive'] },
+    ],
+  }
+
+  const phraseIds = (tree) => byClass(tree, 'dqp-chip')
+    .filter((node) => node.props && node.props['data-dqp-phrase-id'] !== undefined)
+    .map((node) => node.props['data-dqp-phrase-id'])
+  const chipLabels = (tree) => byClass(tree, 'dqp-chip')
+    .filter((node) => node.props && node.props['data-dqp-phrase-id'] !== undefined)
+    .map((node) => textOf(node))
+  const rowLabels = (tree) => rowsOf(tree).map((row) => {
+    const input = walk(row).find((node) => node.type === 'input' && String(node.props?.className ?? '').split(/\s+/).includes('dqp-label-input'))
+    return input ? input.props.value : null
+  })
+  const scopeButton = (tree, id) => walk(tree).find((node) => node.type === 'button' && node.props?.id === id)
+  const scopeLabelOf = (tree) => walk(tree).find((node) => node.type === 'label' && node.props?.id === 'dqp-scope-label')
+  const sectionCountOf = (tree) => {
+    const head = walk(tree).find((node) => String(node.props?.className ?? '').split(/\s+/).includes('dqp-section-label'))
+    const badge = walk(head).find((node) => node.type === 'span' && String(node.props?.className ?? '').split(/\s+/).includes('dqp-badge'))
+    return textOf(badge)
+  }
+  const chipsPropsFor = (sessionId, extra = {}) => {
+    const writes = []
+    const submitted = []
+    const props = {
+      t,
+      sessionId,
+      useSessions: (sel) => sel(extra.sessionsState ?? sessionsFixture),
+      useWorkspaces: (sel) => sel(extra.workspacesState ?? workspacesFixture),
+      inputActions: {
+        setDraft: (text) => writes.push(text),
+        submit: () => submitted.push(true),
+        captureInsertion: () => ({ rev: 0 }),
+        insertText: () => false,
+      },
+      openManager: extra.openManager ?? (() => false),
+    }
+    return { props, writes, submitted }
+  }
+
+  widthFit.reset()
+  dom.rowWidth = 1000
+  dom.childWidths = {}
+  resetFrames()
+  setPhrases(globalRows)
+  setProjects(projectFixtures)
+
+  const setupManager = render('scope-setup-manager', sectionReg.component, { t })
+  selectById(setupManager, 'dqp-placement').props.onChange({ target: { value: 'composer-dock' } })
+  selectById(setupManager, 'dqp-rowmode').props.onChange({ target: { value: 'full' } })
+  selectById(setupManager, 'dqp-content').props.onChange({ target: { value: 'text' } })
+
+  // (a) no project: only global phrases, and clicking still writes their text.
+  const globalOnlyTree = render('scope-global-only', dockReg.component, dockProps)
+  assert.deepEqual(phraseIds(globalOnlyTree), ['sg1', 'sg2'], 'no project session renders only global phrases')
+  assert.deepEqual(chipLabels(globalOnlyTree), ['全局一', '全局二'], 'global labels stay in their stored order')
+  const globalWrites = []
+  const globalSubmits = []
+  const globalClickProps = {
+    ...dockProps,
+    inputActions: {
+      ...dockProps.inputActions,
+      setDraft: (text) => globalWrites.push(text),
+      submit: () => globalSubmits.push(true),
+    },
+  }
+  const globalClickTree = render('scope-global-click', dockReg.component, globalClickProps)
+  byClass(globalClickTree, 'dqp-chip').filter((c) => c.props['data-dqp-phrase-id'] === 'sg1')[0].props.onClick()
+  assert.deepEqual(globalWrites, ['global-one'], 'global chip click still writes the sent text')
+  assert.equal(globalSubmits.length, 1, 'global chip click still sends when the composer is empty')
+
+  // (b) project session: project phrases first, then global; other projects absent.
+  const alpha = chipsPropsFor('s-alpha')
+  const alphaTree = render('scope-alpha-render', dockReg.component, alpha.props)
+  assert.deepEqual(phraseIds(alphaTree), ['sa1', 'sa2', 'sg1', 'sg2'], 'project phrases precede global phrases')
+  assert.deepEqual(chipLabels(alphaTree), ['Alpha 一', 'Alpha 二', '全局一', '全局二'], 'merged labels keep project-then-global order')
+  assert.ok(!phraseIds(alphaTree).includes('sb1'), 'another project phrase does not appear')
+  byClass(alphaTree, 'dqp-chip').filter((c) => c.props['data-dqp-phrase-id'] === 'sa1')[0].props.onClick()
+  assert.deepEqual(alpha.writes, ['alpha-one'], 'project chip click uses its own sent text')
+  assert.equal(alpha.submitted.length, 1, 'project chip click sends when the composer is empty')
+  const slashProps = chipsPropsFor('s-alpha', {
+    sessionsState: { byId: { 's-alpha': { id: 's-alpha', cwd: '  /repo/alpha///  ' } } },
+  })
+  assert.deepEqual(
+    phraseIds(render('scope-alpha-trailing', dockReg.component, slashProps.props)),
+    ['sa1', 'sa2', 'sg1', 'sg2'],
+    'trimmed path and trailing separators resolve to the same project key',
+  )
+
+  // Merged list still applies the existing hidden + empty-text filters.
+  setProjects({
+    '/repo/alpha': [
+      { id: 'sh1', label: '隐藏', text: 'hidden-one', icon: '', hidden: true },
+      { id: 'se1', label: '空文本', text: '   ', icon: '', hidden: false },
+      { id: 'sa1', label: 'Alpha 一', text: 'alpha-one', icon: '', hidden: false },
+    ],
+  })
+  assert.deepEqual(
+    phraseIds(render('scope-filter-alpha', dockReg.component, chipsPropsFor('s-alpha').props)),
+    ['sa1', 'sg1', 'sg2'],
+    'hidden and empty-text phrases are filtered after merging scopes',
+  )
+  setProjects(projectFixtures)
+
+  // (d) isolation across projects, cwd/workspace fallback, path keys, storage events.
+  const beta = chipsPropsFor('s-beta')
+  const betaTree = render('scope-beta-render', dockReg.component, beta.props)
+  assert.deepEqual(phraseIds(betaTree), ['sb1', 'sg1', 'sg2'], 'the second project renders its own phrase list')
+  assert.ok(!phraseIds(betaTree).includes('sa1'), 'the first project phrase stays isolated from the second')
+  assert.deepEqual(
+    phraseIds(render('scope-ws-render', dockReg.component, chipsPropsFor('s-ws').props)),
+    ['sw1', 'sg1', 'sg2'],
+    'missing cwd falls back to the workspace path that lists the session',
+  )
+  assert.deepEqual(
+    phraseIds(render('scope-root-render', dockReg.component, chipsPropsFor('s-root').props)),
+    ['sr1', 'sg1', 'sg2'],
+    'root path key is preserved',
+  )
+  assert.deepEqual(
+    phraseIds(render('scope-drive-render', dockReg.component, chipsPropsFor('s-drive').props)),
+    ['sd1', 'sg1', 'sg2'],
+    'Windows drive root key is preserved',
+  )
+
+  const eventName = 'scope-storage-events'
+  const eventProps = chipsPropsFor('s-alpha')
+  assert.deepEqual(
+    phraseIds(render(eventName, dockReg.component, eventProps.props)),
+    ['sa1', 'sa2', 'sg1', 'sg2'],
+  )
+  const externalGlobals = [{ ...globalRows[0], label: '全局一改' }, globalRows[1]]
+  setPhrases(externalGlobals)
+  assert.deepEqual(
+    chipLabels(render(eventName, dockReg.component, eventProps.props)),
+    ['Alpha 一', 'Alpha 二', '全局一改', '全局二'],
+    'a global storage event refreshes the mounted row',
+  )
+  setProjects({
+    ...projectFixtures,
+    '/repo/alpha': [{ id: 'sa9', label: 'Alpha 新', text: 'alpha-new', icon: '', hidden: false }],
+  })
+  assert.deepEqual(
+    phraseIds(render(eventName, dockReg.component, eventProps.props)),
+    ['sa9', 'sg1', 'sg2'],
+    'a project storage event refreshes the mounted row',
+  )
+  setPhrases(globalRows)
+  setProjects(projectFixtures)
+
+  // (c) manager project CRUD through the gear-recorded session project.
+  let gearOpened = 0
+  const gearProps = chipsPropsFor('s-alpha', {
+    openManager: () => {
+      gearOpened += 1
+      return true
+    },
+  }).props
+  const gearTree = render('scope-gear-alpha', dockReg.component, gearProps)
+  byClass(gearTree, 'dqp-chip-manage')[0].props.onClick()
+  assert.equal(gearOpened, 1, 'the gear opens the manager')
+
+  let am = render('scope-manager-alpha', sectionReg.component, { t })
+  assert.equal(scopeButton(am, 'dqp-scope-global').props['aria-selected'], true, 'global scope is the default tab')
+  assert.equal(scopeButton(am, 'dqp-scope-project').props.disabled, false, 'project tab is enabled after a project session was recorded')
+  assert.ok(textOf(scopeLabelOf(am)).includes('Alpha Workspace'), 'scope label shows the trimmed workspace title')
+  assert.deepEqual(rowLabels(am), ['全局一', '全局二'], 'global tab lists only global phrases')
+  scopeButton(am, 'dqp-scope-project').props.onClick()
+  am = render('scope-manager-alpha', sectionReg.component, { t })
+  assert.equal(scopeButton(am, 'dqp-scope-project').props['aria-selected'], true)
+  assert.deepEqual(rowLabels(am), ['Alpha 一', 'Alpha 二'], 'project tab lists only the current project phrases')
+  assert.equal(sectionCountOf(am), t('manager.count').replace('{n}', '2'), 'count badge follows the selected scope')
+  assert.ok(!rowLabels(am).includes('全局一'), 'global phrases do not leak into the project tab')
+
+  const globalBefore = JSON.stringify(stored())
+  const betaBefore = JSON.stringify(projectsStored()['/repo/beta'])
+  click(am, 'dqp-btn-primary')
+  am = render('scope-manager-alpha', sectionReg.component, { t })
+  assert.equal(projectsStored()['/repo/alpha'].length, 3, 'add appends to the selected project only')
+  assert.equal(JSON.stringify(stored()), globalBefore, 'project add leaves global v1 untouched')
+  assert.equal(JSON.stringify(projectsStored()['/repo/beta']), betaBefore, 'project add leaves other projects untouched')
+
+  const addedLabelInput = walk(rowsOf(am)[2]).find((node) => node.type === 'input' && String(node.props?.className ?? '').includes('dqp-label-input'))
+  addedLabelInput.props.onChange({ target: { value: '项目新短语' } })
+  am = render('scope-manager-alpha', sectionReg.component, { t })
+  walk(rowsOf(am)[2]).find((node) => node.type === 'textarea').props.onChange({ target: { value: 'project-new-text' } })
+  assert.equal(projectsStored()['/repo/alpha'][2].label, '项目新短语', 'project label edit persists to that project')
+  assert.equal(projectsStored()['/repo/alpha'][2].text, 'project-new-text', 'project text edit persists to that project')
+  assert.equal(JSON.stringify(stored()), globalBefore, 'project edits leave global v1 untouched')
+
+  am = render('scope-manager-alpha', sectionReg.component, { t })
+  walk(rowsOf(am)[2]).find((node) => node.type === 'button' && String(node.props?.className ?? '').includes('dqp-slot')).props.onClick()
+  am = render('scope-manager-alpha', sectionReg.component, { t })
+  const iconPop = walk(am).find((node) => String(node.props?.className ?? '').split(/\s+/).includes('dqp-icon-pop'))
+  assert.ok(iconPop, 'the icon picker opens on the project card')
+  walk(iconPop).find((node) => node.type === 'button' && node.props?.['aria-label'] === 'rocket').props.onClick()
+  assert.equal(projectsStored()['/repo/alpha'][2].icon, 'rocket', 'project icon edit persists to that project')
+  assert.equal(JSON.stringify(stored()), globalBefore, 'project icon edit leaves global v1 untouched')
+
+  am = render('scope-manager-alpha', sectionReg.component, { t })
+  click(rowsOf(am)[2], 'dqp-eye')
+  assert.equal(projectsStored()['/repo/alpha'][2].hidden, true, 'project hide persists to that project')
+  assert.deepEqual(
+    phraseIds(render('scope-alpha-hidden-project', dockReg.component, chipsPropsFor('s-alpha').props)),
+    ['sa1', 'sa2', 'sg1', 'sg2'],
+    'a hidden project phrase leaves the dock row',
+  )
+  am = render('scope-manager-alpha', sectionReg.component, { t })
+  click(rowsOf(am)[2], 'dqp-eye')
+  assert.equal(projectsStored()['/repo/alpha'][2].hidden, false, 'project unhide persists to that project')
+  assert.equal(JSON.stringify(stored()), globalBefore)
+
+  am = render('scope-manager-alpha', sectionReg.component, { t })
+  const moveUp = walk(rowsOf(am)[2]).filter((node) => node.type === 'button' && String(node.props?.className ?? '').split(/\s+/).includes('dqp-icon'))[1]
+  moveUp.props.onClick()
+  assert.deepEqual(projectsStored()['/repo/alpha'].map((p) => p.label), ['Alpha 一', '项目新短语', 'Alpha 二'], 'move up reorders only the project list')
+  assert.equal(JSON.stringify(stored()), globalBefore)
+
+  am = render('scope-manager-alpha', sectionReg.component, { t })
+  const dragRows = rowsOf(am)
+  const gripButton = walk(dragRows[2]).find((node) => node.type === 'button' && String(node.props?.className ?? '').trim() === 'dqp-grip')
+  gripButton.props.onDragStart({ dataTransfer: { setData() {}, effectAllowed: '' } })
+  dragRows[0].props.onDrop({ preventDefault() {} })
+  assert.deepEqual(projectsStored()['/repo/alpha'].map((p) => p.label), ['Alpha 二', 'Alpha 一', '项目新短语'], 'drag reorders only the project list')
+  assert.equal(JSON.stringify(stored()), globalBefore)
+
+  am = render('scope-manager-alpha', sectionReg.component, { t })
+  click(rowsOf(am)[2], 'dqp-icon-danger')
+  am = render('scope-manager-alpha', sectionReg.component, { t })
+  const armedProjectDelete = walk(rowsOf(am)[2]).find((node) => node.type === 'button' && String(node.props?.className ?? '').includes('dqp-icon-danger'))
+  assert.equal(textOf(armedProjectDelete).trim(), t('manager.deleteShort'), 'project delete uses the same two-step card UI')
+  armedProjectDelete.props.onClick()
+  assert.equal(projectsStored()['/repo/alpha'].length, 2, 'project delete removes only that project phrase')
+  assert.equal(JSON.stringify(stored()), globalBefore, 'project delete leaves global v1 untouched')
+  assert.equal(JSON.stringify(projectsStored()['/repo/beta']), betaBefore, 'project delete leaves other projects untouched')
+  setProjects(projectFixtures)
+
+  // (e) manager with no project record: project tab disabled with a hint; global still works.
+  render('scope-clear-active', dockReg.component, dockProps)
+  let npm = render('scope-manager-noproject', sectionReg.component, { t })
+  assert.equal(scopeButton(npm, 'dqp-scope-global').props['aria-selected'], true)
+  assert.equal(scopeButton(npm, 'dqp-scope-project').props.disabled, true, 'project tab is disabled without a project record')
+  assert.ok(textOf(scopeLabelOf(npm)).includes(t('manager.scopeHint')), 'the no-project hint is shown')
+  assert.deepEqual(rowLabels(npm), ['全局一', '全局二'], 'global tab works normally without a project')
+  scopeButton(npm, 'dqp-scope-project').props.onClick()
+  npm = render('scope-manager-noproject', sectionReg.component, { t })
+  assert.equal(scopeButton(npm, 'dqp-scope-global').props['aria-selected'], true, 'clicking the disabled project tab keeps global selected')
+
+  // Project label display-name fallbacks: basename when title is empty, title when trimmed non-empty.
+  render('scope-record-ws2', dockReg.component, chipsPropsFor('s-ws2').props)
+  assert.equal(
+    textOf(scopeLabelOf(render('scope-manager-ws2', sectionReg.component, { t }))),
+    t('manager.scopeProjectName').replace('{name}', 'from-workspace'),
+    'an empty workspace title falls back to the path basename',
+  )
+  render('scope-record-ws', dockReg.component, chipsPropsFor('s-ws').props)
+  assert.equal(
+    textOf(scopeLabelOf(render('scope-manager-ws', sectionReg.component, { t }))),
+    t('manager.scopeProjectName').replace('{name}', 'Fallback Title'),
+    'a non-empty workspace title wins over the basename',
+  )
+
+  // With a project: switch tabs, independent add operations, and state clearing.
+  render('scope-record-alpha-again', dockReg.component, chipsPropsFor('s-alpha').props)
+  let wpm = render('scope-manager-withproject', sectionReg.component, { t })
+  assert.equal(scopeButton(wpm, 'dqp-scope-project').props.disabled, false)
+  assert.equal(scopeButton(wpm, 'dqp-scope-project').props['aria-selected'], false, 'global stays selected until switched')
+  scopeButton(wpm, 'dqp-scope-project').props.onClick()
+  wpm = render('scope-manager-withproject', sectionReg.component, { t })
+  assert.equal(scopeButton(wpm, 'dqp-scope-project').props['aria-selected'], true, 'project tab can be selected with a project')
+  assert.deepEqual(rowLabels(wpm), ['Alpha 一', 'Alpha 二'])
+
+  const globalBeforeProjectAdd = JSON.stringify(stored())
+  click(wpm, 'dqp-btn-primary')
+  wpm = render('scope-manager-withproject', sectionReg.component, { t })
+  assert.equal(projectsStored()['/repo/alpha'].length, 3, 'project add lands in the project store')
+  assert.equal(JSON.stringify(stored()), globalBeforeProjectAdd, 'project add leaves global v1 untouched')
+
+  const projectsBeforeGlobalAdd = JSON.stringify(projectsStored())
+  scopeButton(wpm, 'dqp-scope-global').props.onClick()
+  wpm = render('scope-manager-withproject', sectionReg.component, { t })
+  assert.equal(scopeButton(wpm, 'dqp-scope-global').props['aria-selected'], true)
+  assert.deepEqual(rowLabels(wpm), ['全局一', '全局二'])
+  click(wpm, 'dqp-btn-primary')
+  wpm = render('scope-manager-withproject', sectionReg.component, { t })
+  assert.equal(stored().length, 3, 'global add lands in v1')
+  assert.equal(JSON.stringify(projectsStored()), projectsBeforeGlobalAdd, 'global add leaves project storage untouched')
+
+  // Pending clear confirmation is dropped when the tab changes.
+  buttonByText(wpm, t('manager.clear')).props.onClick()
+  wpm = render('scope-manager-withproject', sectionReg.component, { t })
+  assert.ok(buttonByText(wpm, t('manager.clearConfirm')), 'clear arms its confirmation')
+  scopeButton(wpm, 'dqp-scope-project').props.onClick()
+  wpm = render('scope-manager-withproject', sectionReg.component, { t })
+  assert.ok(
+    !walk(wpm).some((node) => node.type === 'button' && textOf(node).trim() === t('manager.clearConfirm')),
+    'switching tabs clears the pending clear confirmation',
+  )
+  scopeButton(wpm, 'dqp-scope-global').props.onClick()
+  wpm = render('scope-manager-withproject', sectionReg.component, { t })
+  assert.ok(buttonByText(wpm, t('manager.clear')), 'clear is unarmed after switching back')
+
+  // Pending delete state is dropped when the tab changes.
+  const globalDeleteBtn = walk(rowsOf(wpm)[0]).find((node) => node.type === 'button' && String(node.props?.className ?? '').includes('dqp-icon-danger'))
+  globalDeleteBtn.props.onClick()
+  wpm = render('scope-manager-withproject', sectionReg.component, { t })
+  const armedGlobalDelete = walk(rowsOf(wpm)[0]).find((node) => node.type === 'button' && String(node.props?.className ?? '').includes('dqp-icon-danger'))
+  assert.equal(textOf(armedGlobalDelete).trim(), t('manager.deleteShort'), 'delete arms on the first click')
+  scopeButton(wpm, 'dqp-scope-project').props.onClick()
+  wpm = render('scope-manager-withproject', sectionReg.component, { t })
+  assert.ok(
+    !walk(wpm).some((node) => node.type === 'button' && textOf(node).trim() === t('manager.deleteShort')),
+    'switching tabs clears pending delete',
+  )
+  scopeButton(wpm, 'dqp-scope-global').props.onClick()
+  wpm = render('scope-manager-withproject', sectionReg.component, { t })
+  const unarmedDelete = walk(rowsOf(wpm)[0]).find((node) => node.type === 'button' && String(node.props?.className ?? '').includes('dqp-icon-danger'))
+  assert.notEqual(textOf(unarmedDelete).trim(), t('manager.deleteShort'), 'pending delete does not survive the tab switch')
+  const globalCountBeforeClick = stored().length
+  unarmedDelete.props.onClick()
+  assert.equal(stored().length, globalCountBeforeClick, 'the next click only re-arms instead of deleting')
+
+  // Icon picker is closed when the tab changes.
+  wpm = render('scope-manager-withproject', sectionReg.component, { t })
+  walk(rowsOf(wpm)[0]).find((node) => node.type === 'button' && String(node.props?.className ?? '').includes('dqp-slot')).props.onClick()
+  wpm = render('scope-manager-withproject', sectionReg.component, { t })
+  assert.ok(
+    walk(wpm).some((node) => String(node.props?.className ?? '').split(/\s+/).includes('dqp-icon-pop')),
+    'the icon picker opens in the global tab',
+  )
+  scopeButton(wpm, 'dqp-scope-project').props.onClick()
+  wpm = render('scope-manager-withproject', sectionReg.component, { t })
+  assert.ok(
+    !walk(wpm).some((node) => String(node.props?.className ?? '').split(/\s+/).includes('dqp-icon-pop')),
+    'switching tabs closes the icon picker',
+  )
+  scopeButton(wpm, 'dqp-scope-global').props.onClick()
+  wpm = render('scope-manager-withproject', sectionReg.component, { t })
+  assert.ok(
+    !walk(wpm).some((node) => String(node.props?.className ?? '').split(/\s+/).includes('dqp-icon-pop')),
+    'the icon picker stays closed after switching back',
+  )
+
+  // Active drag state is cleared when the tab changes; a stale drop is ignored.
+  const dragGrip = walk(rowsOf(wpm)[1]).find((node) => node.type === 'button' && String(node.props?.className ?? '').trim() === 'dqp-grip')
+  dragGrip.props.onDragStart({ dataTransfer: { setData() {}, effectAllowed: '' } })
+  scopeButton(wpm, 'dqp-scope-project').props.onClick()
+  wpm = render('scope-manager-withproject', sectionReg.component, { t })
+  assert.ok(
+    !rowsOf(wpm).some((row) => String(row.props?.className ?? '').includes('dqp-row-dragging')),
+    'switching tabs clears the drag state',
+  )
+  scopeButton(wpm, 'dqp-scope-global').props.onClick()
+  wpm = render('scope-manager-withproject', sectionReg.component, { t })
+  const globalIdsBeforeDrop = stored().map((p) => p.id)
+  rowsOf(wpm)[0].props.onDrop({ preventDefault() {} })
+  assert.deepEqual(stored().map((p) => p.id), globalIdsBeforeDrop, 'a stale drop after switching tabs is ignored')
+
+  // Pending restore-defaults confirmation is also cleared.
+  wpm = render('scope-manager-withproject', sectionReg.component, { t })
+  buttonByText(wpm, t('manager.reset')).props.onClick()
+  wpm = render('scope-manager-withproject', sectionReg.component, { t })
+  assert.ok(buttonByText(wpm, t('manager.resetConfirm')), 'restore defaults arms its confirmation')
+  scopeButton(wpm, 'dqp-scope-project').props.onClick()
+  wpm = render('scope-manager-withproject', sectionReg.component, { t })
+  scopeButton(wpm, 'dqp-scope-global').props.onClick()
+  wpm = render('scope-manager-withproject', sectionReg.component, { t })
+  assert.ok(buttonByText(wpm, t('manager.reset')), 'restore-defaults confirmation is cleared by the tab switch')
+
+  setPhrases(globalRows)
+  setProjects(projectFixtures)
+
+  // (f) project tab has no restore-default button; clear removes the project key.
+  render('scope-record-alpha-clear', dockReg.component, chipsPropsFor('s-alpha').props)
+  let cm = render('scope-manager-clear', sectionReg.component, { t })
+  scopeButton(cm, 'dqp-scope-project').props.onClick()
+  cm = render('scope-manager-clear', sectionReg.component, { t })
+  assert.ok(
+    !walk(cm).some((node) => node.type === 'button' && (textOf(node).trim() === t('manager.reset') || textOf(node).trim() === t('manager.resetConfirm'))),
+    'the project scope does not show restore defaults',
+  )
+  assert.deepEqual(rowLabels(cm), ['Alpha 一', 'Alpha 二'])
+  scopeButton(cm, 'dqp-scope-global').props.onClick()
+  cm = render('scope-manager-clear', sectionReg.component, { t })
+  assert.ok(buttonByText(cm, t('manager.reset')), 'the global scope keeps restore defaults')
+  scopeButton(cm, 'dqp-scope-project').props.onClick()
+  cm = render('scope-manager-clear', sectionReg.component, { t })
+  const globalBeforeClear = JSON.stringify(stored())
+  const projectClearButton = buttonByText(cm, t('manager.clear'))
+  assert.equal(projectClearButton.props.disabled, false, 'clear is enabled while the project list has phrases')
+  projectClearButton.props.onClick()
+  cm = render('scope-manager-clear', sectionReg.component, { t })
+  buttonByText(cm, t('manager.clearConfirm')).props.onClick()
+  cm = render('scope-manager-clear', sectionReg.component, { t })
+  assert.equal(Object.prototype.hasOwnProperty.call(projectsStored(), '/repo/alpha'), false, 'clearing a project removes its project key')
+  assert.equal(
+    Object.values(projectsStored()).some((list) => Array.isArray(list) && list.length === 0),
+    false,
+    'empty project arrays are never persisted',
+  )
+  assert.equal(JSON.stringify(stored()), globalBeforeClear, 'clearing project phrases leaves global v1 untouched')
+  assert.equal(buttonByText(cm, t('manager.clear')).props.disabled, true, 'clear is disabled once the project list is empty')
+  assert.ok(textOf(cm).includes(t('manager.empty')), 'the empty project list shows the empty state')
+
+  setProjects({ '/repo/alpha': [{ id: 'only1', label: '仅此一条', text: 'only-one', icon: '', hidden: false }] })
+  render('scope-record-alpha-only', dockReg.component, chipsPropsFor('s-alpha').props)
+  let lastMgr = render('scope-manager-clear-last', sectionReg.component, { t })
+  scopeButton(lastMgr, 'dqp-scope-project').props.onClick()
+  lastMgr = render('scope-manager-clear-last', sectionReg.component, { t })
+  buttonByText(lastMgr, t('manager.clear')).props.onClick()
+  lastMgr = render('scope-manager-clear-last', sectionReg.component, { t })
+  buttonByText(lastMgr, t('manager.clearConfirm')).props.onClick()
+  assert.equal(projectsRaw(), '{}', 'clearing the last project persists an empty object without empty arrays')
+  assert.deepEqual(projectsStored(), {})
+
+  // (g) missing hooks / missing cwd degrade silently; hook count stays constant; bad data tolerated.
+  setPhrases(globalRows)
+  setProjects(projectFixtures)
+  const noHooksProps = {
+    t,
+    sessionId: 's-alpha',
+    inputActions: { setDraft() {}, submit() {}, captureInsertion() { return {} }, insertText() { return false } },
+    openManager: () => false,
+  }
+  assert.deepEqual(
+    phraseIds(render('scope-degrade-no-hooks', dockReg.component, noHooksProps)),
+    ['sg1', 'sg2'],
+    'missing useSessions/useWorkspaces degrades silently to global only',
+  )
+  const noCwdProps = {
+    ...noHooksProps,
+    useSessions: (sel) => sel({ byId: { 's-alpha': { id: 's-alpha' } } }),
+  }
+  assert.deepEqual(
+    phraseIds(render('scope-degrade-no-cwd', dockReg.component, noCwdProps)),
+    ['sg1', 'sg2'],
+    'a session without cwd and no matching workspace stays global only',
+  )
+  const fallbackProps = {
+    ...noHooksProps,
+    sessionId: 's-ws',
+    useSessions: (sel) => sel({ byId: { 's-ws': { id: 's-ws', cwd: '' } } }),
+    useWorkspaces: (sel) => sel({ items: [{ id: 'w', title: 'Fallback Title', path: '/repo/from-workspace/', sessionIds: ['s-ws'] }] }),
+  }
+  assert.deepEqual(
+    phraseIds(render('scope-degrade-fallback', dockReg.component, fallbackProps)),
+    ['sw1', 'sg1', 'sg2'],
+    'an empty session cwd falls back to the workspace path',
+  )
+  const unknownProps = {
+    ...noHooksProps,
+    sessionId: 's-unknown',
+    useSessions: (sel) => sel(sessionsFixture),
+    useWorkspaces: (sel) => sel(workspacesFixture),
+  }
+  assert.deepEqual(
+    phraseIds(render('scope-degrade-unknown', dockReg.component, unknownProps)),
+    ['sg1', 'sg2'],
+    'an unknown session id stays global only',
+  )
+  const hookName = 'scope-hook-stability'
+  render(hookName, dockReg.component, chipsPropsFor('s-alpha').props)
+  const projectHooks = hookCounts.get(hookName)
+  render(hookName, dockReg.component, noHooksProps)
+  assert.equal(hookCounts.get(hookName), projectHooks, 'hook count does not change when the project is absent')
+
+  setProjectsRaw('not json')
+  assert.deepEqual(
+    phraseIds(render('scope-bad-json', dockReg.component, chipsPropsFor('s-alpha').props)),
+    ['sg1', 'sg2'],
+    'corrupt project storage falls back to global only',
+  )
+  setProjects({
+    '/repo/alpha': [
+      null,
+      42,
+      { label: '保留', text: 'kept-text' },
+      { id: 'bad', label: '', text: '' },
+      { id: 'bad2', label: 'x' },
+    ],
+    '/repo/beta': 'not-an-array',
+    '/repo/empty': [],
+  })
+  const mixedDock = render('scope-bad-shape', dockReg.component, chipsPropsFor('s-alpha').props)
+  const mixedIds = phraseIds(mixedDock)
+  assert.equal(mixedIds.length, 3, 'malformed project entries are dropped and valid entries normalized')
+  assert.ok(mixedIds[0] !== 'sg1' && mixedIds[0] !== 'sg2', 'the normalized project entry comes before global phrases')
+  assert.ok(chipLabels(mixedDock).includes('保留'), 'a valid project entry survives normalization')
+  let mixedManager = render('scope-bad-shape-manager', sectionReg.component, { t })
+  scopeButton(mixedManager, 'dqp-scope-project').props.onClick()
+  mixedManager = render('scope-bad-shape-manager', sectionReg.component, { t })
+  assert.deepEqual(
+    rowLabels(mixedManager),
+    ['保留', 'x'],
+    'normalize keeps label-only entries in the manager while the dock still drops empty sent text',
+  )
+
+  // (h) all seven dictionaries carry every new scope key with the same key set.
+  const scopeKeys = ['manager.scope', 'manager.scopeGlobal', 'manager.scopeProject', 'manager.scopeProjectName', 'manager.scopeHint']
+  for (const lang of LANGUAGES) {
+    const dict = dictsSeen[0][lang]
+    for (const key of scopeKeys) {
+      assert.equal(typeof dict[key], 'string', `${lang} dictionary has ${key}`)
+      assert.ok(dict[key].trim().length > 0, `${lang} ${key} is non-empty`)
+    }
+    assert.ok(dict['manager.scopeProjectName'].includes('{name}'), `${lang} project label keeps the {name} placeholder`)
+    assert.deepEqual(Object.keys(dict).sort(), BASE_KEYS, `${lang} key set stays symmetric with zh`)
+  }
+}
+
 console.log('PASS — click-to-send, dock chips, width-fit shedding, folding, four-state row mode including group, phrase icons, complete hiding, manage entry modes, border option, per-phrase hiding, manager CRUD, reorder, persistence, reset and settings jump behave')
 console.log('PASS — narrow-screen manager keeps every dropdown, label, hint, phrase control, preview, count, footer and star link, with a matching @media (max-width:560px) rule set')
+console.log('PASS — global/project phrase scopes: project-first chips, isolated CRUD, manager scope tabs, degradation, storage events and seven-dictionary parity behave')

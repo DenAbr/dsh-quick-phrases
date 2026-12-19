@@ -25,6 +25,7 @@ window.__ModuleLoader__.load({
 
     var NS = 'dsh-quick-phrases'
     var STORAGE_KEY = 'dsh.quick-phrases.v1'
+    var PROJECTS_KEY = 'dsh.quick-phrases.projects.v1'
     var PLACEMENT_KEY = 'dsh.quick-phrases.placement.v1'
     var CLICK_KEY = 'dsh.quick-phrases.click.v1'
     var COLLAPSE_KEY = 'dsh.quick-phrases.collapsed.v1'
@@ -155,6 +156,11 @@ window.__ModuleLoader__.load({
         'dock.expandHint': '展开快捷短语',
         'manager.add': '新增短语',
         'manager.phrases': '短语',
+        'manager.scope': '短语范围',
+        'manager.scopeGlobal': '全局',
+        'manager.scopeProject': '项目',
+        'manager.scopeProjectName': '当前项目：{name}',
+        'manager.scopeHint': '尚未识别当前项目；请先打开一个带工作目录的会话。',
         'manager.groupDisplay': '显示与形态',
         'manager.groupCapacity': '容量与交互',
         'manager.count': '{n} 条',
@@ -267,6 +273,11 @@ window.__ModuleLoader__.load({
         'dock.expandHint': 'Show the quick phrases',
         'manager.add': 'Add phrase',
         'manager.phrases': 'Phrases',
+        'manager.scope': 'Phrase scope',
+        'manager.scopeGlobal': 'Global',
+        'manager.scopeProject': 'Project',
+        'manager.scopeProjectName': 'Current project: {name}',
+        'manager.scopeHint': 'No current project yet — open a session with a working directory first.',
         'manager.groupDisplay': 'Display & shape',
         'manager.groupCapacity': 'Capacity & interaction',
         'manager.count': '{n}',
@@ -379,6 +390,11 @@ window.__ModuleLoader__.load({
         'dock.expandHint': 'Mostrar las frases rápidas',
         'manager.add': 'Añadir frase',
         'manager.phrases': 'Frases',
+        'manager.scope': 'Ámbito de las frases',
+        'manager.scopeGlobal': 'Global',
+        'manager.scopeProject': 'Proyecto',
+        'manager.scopeProjectName': 'Proyecto actual: {name}',
+        'manager.scopeHint': 'Aún no se ha detectado un proyecto; abre primero una sesión con un directorio de trabajo.',
         'manager.groupDisplay': 'Visualización y forma',
         'manager.groupCapacity': 'Capacidad e interacción',
         'manager.count': '{n}',
@@ -491,6 +507,11 @@ window.__ModuleLoader__.load({
         'dock.expandHint': 'Afficher les phrases rapides',
         'manager.add': 'Ajouter une phrase',
         'manager.phrases': 'Phrases',
+        'manager.scope': 'Portée des phrases',
+        'manager.scopeGlobal': 'Global',
+        'manager.scopeProject': 'Projet',
+        'manager.scopeProjectName': 'Projet actuel : {name}',
+        'manager.scopeHint': 'Aucun projet détecté pour l’instant ; ouvrez d’abord une session avec un répertoire de travail.',
         'manager.groupDisplay': 'Affichage et forme',
         'manager.groupCapacity': 'Capacité et interaction',
         'manager.count': '{n}',
@@ -603,6 +624,11 @@ window.__ModuleLoader__.load({
         'dock.expandHint': 'Schnellphrasen einblenden',
         'manager.add': 'Phrase hinzufügen',
         'manager.phrases': 'Phrasen',
+        'manager.scope': 'Phrasenbereich',
+        'manager.scopeGlobal': 'Global',
+        'manager.scopeProject': 'Projekt',
+        'manager.scopeProjectName': 'Aktuelles Projekt: {name}',
+        'manager.scopeHint': 'Noch kein Projekt erkannt – öffnen Sie zuerst eine Sitzung mit Arbeitsverzeichnis.',
         'manager.groupDisplay': 'Anzeige & Form',
         'manager.groupCapacity': 'Kapazität & Interaktion',
         'manager.count': '{n}',
@@ -715,6 +741,11 @@ window.__ModuleLoader__.load({
         'dock.expandHint': 'Показать быстрые фразы',
         'manager.add': 'Добавить фразу',
         'manager.phrases': 'Фразы',
+        'manager.scope': 'Область фраз',
+        'manager.scopeGlobal': 'Глобальные',
+        'manager.scopeProject': 'Проект',
+        'manager.scopeProjectName': 'Текущий проект: {name}',
+        'manager.scopeHint': 'Проект ещё не определён — сначала откройте сессию с рабочей папкой.',
         'manager.groupDisplay': 'Вид и форма',
         'manager.groupCapacity': 'Ёмкость и взаимодействие',
         'manager.count': '{n}',
@@ -827,6 +858,11 @@ window.__ModuleLoader__.load({
         'dock.expandHint': 'Mostrar as frases rápidas',
         'manager.add': 'Adicionar frase',
         'manager.phrases': 'Frases',
+        'manager.scope': 'Escopo das frases',
+        'manager.scopeGlobal': 'Global',
+        'manager.scopeProject': 'Projeto',
+        'manager.scopeProjectName': 'Projeto atual: {name}',
+        'manager.scopeHint': 'Nenhum projeto atual ainda — abra primeiro uma sessão com um diretório de trabalho.',
         'manager.groupDisplay': 'Exibição e forma',
         'manager.groupCapacity': 'Capacidade e interação',
         'manager.count': '{n}',
@@ -1021,11 +1057,10 @@ window.__ModuleLoader__.load({
       emit()
     }
 
-    function updatePhrase(index, patch) {
-      if (state === null) return
-      var next = state.slice()
-      var current = next[index]
-      if (current === undefined) return
+    function updatedPhraseList(list, index, patch) {
+      if (!Array.isArray(list) || list[index] === undefined || list[index] === null) return null
+      var current = list[index]
+      var next = list.slice()
       next[index] = {
         id: current.id,
         label: typeof patch.label === 'string' ? patch.label : current.label,
@@ -1035,39 +1070,75 @@ window.__ModuleLoader__.load({
         icon: typeof patch.icon === 'string' ? patch.icon : current.icon,
         hidden: typeof patch.hidden === 'boolean' ? patch.hidden : current.hidden === true,
       }
+      return next
+    }
+
+    function insertedPhraseList(list) {
+      var id = uniqueId()
+      return {
+        id: id,
+        list: (Array.isArray(list) ? list : []).concat([{ id: id, label: '', text: '', icon: '', hidden: false }]),
+      }
+    }
+
+    function removedPhraseList(list, index) {
+      if (!Array.isArray(list) || list[index] === undefined) return null
+      return list.filter(function (_item, at) { return at !== index })
+    }
+
+    function movedPhraseList(list, index, delta) {
+      if (!Array.isArray(list) || list[index] === undefined) return null
+      var target = index + delta
+      if (target < 0 || target >= list.length) return null
+      var next = list.slice()
+      var moved = next[index]
+      next[index] = next[target]
+      next[target] = moved
+      return next
+    }
+
+    function movedPhraseListTo(list, from, to) {
+      if (!Array.isArray(list)) return null
+      if (from < 0 || to < 0 || from >= list.length || to >= list.length || from === to) return null
+      var next = list.slice()
+      var moved = next.splice(from, 1)[0]
+      next.splice(to, 0, moved)
+      return next
+    }
+
+    function updatePhrase(index, patch) {
+      if (state === null) return
+      var next = updatedPhraseList(state, index, patch)
+      if (next === null) return
       replacePhrases(next)
     }
 
     function insertPhrase() {
       if (state === null) return null
-      var id = uniqueId()
-      replacePhrases(state.concat([{ id: id, label: '', text: '', icon: '', hidden: false }]))
-      return id
+      var result = insertedPhraseList(state)
+      replacePhrases(result.list)
+      return result.id
     }
 
     function removePhrase(index) {
-      if (state === null || state[index] === undefined) return
-      replacePhrases(state.filter(function (_item, at) { return at !== index }))
+      if (state === null) return
+      var next = removedPhraseList(state, index)
+      if (next === null) return
+      replacePhrases(next)
     }
 
     function movePhrase(index, delta) {
       if (state === null) return
-      var target = index + delta
-      if (target < 0 || target >= state.length) return
-      var next = state.slice()
-      var moved = next[index]
-      next[index] = next[target]
-      next[target] = moved
+      var next = movedPhraseList(state, index, delta)
+      if (next === null) return
       replacePhrases(next)
     }
 
     /** Drag-and-drop reorder: pull one entry out and drop it at `to`. */
     function movePhraseTo(from, to) {
       if (state === null) return
-      if (from < 0 || to < 0 || from >= state.length || to >= state.length || from === to) return
-      var next = state.slice()
-      var moved = next.splice(from, 1)[0]
-      next.splice(to, 0, moved)
+      var next = movedPhraseListTo(state, from, to)
+      if (next === null) return
       replacePhrases(next)
     }
 
@@ -1091,9 +1162,14 @@ window.__ModuleLoader__.load({
           setTick(function (value) { return value + 1 })
         })
         function onStorage(event) {
-          if (event.key !== STORAGE_KEY) return
-          var stored = readStorage()
-          if (stored !== null) state = stored
+          if (event.key === STORAGE_KEY) {
+            var stored = readStorage()
+            if (stored !== null) state = stored
+          } else if (event.key === PROJECTS_KEY) {
+            projectState = readProjectsStorage()
+          } else {
+            return
+          }
           setTick(function (value) { return value + 1 })
         }
         window.addEventListener('storage', onStorage)
@@ -1103,6 +1179,180 @@ window.__ModuleLoader__.load({
         }
       }, [])
       return ensureSeeded(t)
+    }
+
+    /* ------------------------------------------------------------------ *
+     * Project phrases: one normalized project path -> phrase list map under
+     * PROJECTS_KEY. The global v1 list is never migrated or rewritten; only
+     * non-empty project arrays are persisted and stored entries are validated
+     * with the same normalize() as the global list.
+     * ------------------------------------------------------------------ */
+
+    var projectState = null
+    var activeProject = null
+
+    function readProjectsStorage() {
+      try {
+        var raw = window.localStorage.getItem(PROJECTS_KEY)
+        if (raw === null) return {}
+        var parsed = JSON.parse(raw)
+        if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
+        var out = {}
+        Object.keys(parsed).forEach(function (key) {
+          if (key === '' || !Array.isArray(parsed[key])) return
+          var list = []
+          parsed[key].forEach(function (item, index) {
+            var next = normalize(item, index)
+            if (next !== null) list.push(next)
+          })
+          if (list.length > 0) out[key] = list
+        })
+        return out
+      } catch (error) {
+        console.warn('[quick-phrases] could not read stored project phrases', error)
+        return {}
+      }
+    }
+
+    function ensureProjects() {
+      if (projectState === null) projectState = readProjectsStorage()
+      return projectState
+    }
+
+    function projectPhrases(key) {
+      if (typeof key !== 'string' || key === '') return []
+      var list = ensureProjects()[key]
+      return Array.isArray(list) ? list : []
+    }
+
+    function persistProjects() {
+      var out = {}
+      var all = ensureProjects()
+      Object.keys(all).forEach(function (key) {
+        if (Array.isArray(all[key]) && all[key].length > 0) out[key] = all[key]
+      })
+      projectState = out
+      try {
+        window.localStorage.setItem(PROJECTS_KEY, JSON.stringify(out))
+      } catch (error) {
+        console.warn('[quick-phrases] could not persist project phrases', error)
+      }
+    }
+
+    function replaceProjectPhrases(key, next) {
+      if (typeof key !== 'string' || key === '') return
+      var all = ensureProjects()
+      if (Array.isArray(next) && next.length > 0) all[key] = next
+      else delete all[key]
+      persistProjects()
+      emit()
+    }
+
+    function updateProjectPhrase(key, index, patch) {
+      if (typeof key !== 'string' || key === '') return
+      var next = updatedPhraseList(projectPhrases(key), index, patch)
+      if (next === null) return
+      replaceProjectPhrases(key, next)
+    }
+
+    function insertProjectPhrase(key) {
+      if (typeof key !== 'string' || key === '') return null
+      var result = insertedPhraseList(projectPhrases(key))
+      replaceProjectPhrases(key, result.list)
+      return result.id
+    }
+
+    function removeProjectPhrase(key, index) {
+      if (typeof key !== 'string' || key === '') return
+      var next = removedPhraseList(projectPhrases(key), index)
+      if (next === null) return
+      replaceProjectPhrases(key, next)
+    }
+
+    function moveProjectPhrase(key, index, delta) {
+      if (typeof key !== 'string' || key === '') return
+      var next = movedPhraseList(projectPhrases(key), index, delta)
+      if (next === null) return
+      replaceProjectPhrases(key, next)
+    }
+
+    function moveProjectPhraseTo(key, from, to) {
+      if (typeof key !== 'string' || key === '') return
+      var next = movedPhraseListTo(projectPhrases(key), from, to)
+      if (next === null) return
+      replaceProjectPhrases(key, next)
+    }
+
+    /** Subscribes a component to the project store and returns one project's list. */
+    function useProjectPhrases(projectKey) {
+      var tick = React.useState(0)
+      var setTick = tick[1]
+      React.useEffect(function () {
+        var unsubscribe = subscribe(function () {
+          setTick(function (value) { return value + 1 })
+        })
+        function onStorage(event) {
+          if (event.key === PROJECTS_KEY) {
+            projectState = readProjectsStorage()
+          } else if (event.key === STORAGE_KEY) {
+            var stored = readStorage()
+            if (stored !== null) state = stored
+          } else {
+            return
+          }
+          setTick(function (value) { return value + 1 })
+        }
+        window.addEventListener('storage', onStorage)
+        return function () {
+          unsubscribe()
+          window.removeEventListener('storage', onStorage)
+        }
+      }, [])
+      return projectPhrases(projectKey)
+    }
+
+    /** Trims a project path and drops trailing separators, keeping `/` and `C:\`. */
+    function normalizeProjectPath(raw) {
+      if (typeof raw !== 'string') return ''
+      var value = raw.trim()
+      if (value === '') return ''
+      while (value.length > 1) {
+        var last = value.charAt(value.length - 1)
+        if (last !== '/' && last !== '\\') break
+        var stem = value.slice(0, -1)
+        if (stem === '' || /^[A-Za-z]:$/.test(stem)) break
+        value = stem
+      }
+      return value
+    }
+
+    function projectBasename(path) {
+      var clean = normalizeProjectPath(path)
+      if (clean === '') return ''
+      if (clean === '/' || /^[A-Za-z]:[\\/]?$/.test(clean)) return clean
+      var cut = Math.max(clean.lastIndexOf('/'), clean.lastIndexOf('\\'))
+      return cut >= 0 ? clean.slice(cut + 1) : clean
+    }
+
+    function resolveProject(sessionCwd, workspacePath, workspaceTitle) {
+      var source = typeof sessionCwd === 'string' && sessionCwd.trim() !== ''
+        ? sessionCwd
+        : (typeof workspacePath === 'string' ? workspacePath : '')
+      var key = normalizeProjectPath(source)
+      if (key === '') return null
+      var title = typeof workspaceTitle === 'string' ? workspaceTitle.trim() : ''
+      var name = title !== '' ? title : projectBasename(key)
+      return { key: key, name: name !== '' ? name : key }
+    }
+
+    /** Chips record the most recent session project for the manager page. */
+    function recordActiveProject(project) {
+      if (project === null || project === undefined) {
+        activeProject = null
+        return
+      }
+      if (activeProject !== null && activeProject.key === project.key && activeProject.name === project.name) return
+      activeProject = { key: project.key, name: project.name }
     }
 
     /* ------------------------------------------------------------------ *
@@ -1896,6 +2146,25 @@ window.__ModuleLoader__.load({
       /* Phrase section: title with count and actions, then one panel of
          hairline-divided editor rows. */
       '.dqp-section{display:flex;flex-direction:column;gap:5px;min-width:0}' +
+      /* Scope switch: a raised segmented control on an inset track, with the
+         current project label beside it (or the no-project hint in its place). */
+      '.dqp-scope{display:flex;align-items:center;flex-wrap:wrap;gap:8px;min-width:0}' +
+      '.dqp-scope-tabs{display:inline-flex;align-items:center;gap:2px;padding:2px;flex:0 0 auto;' +
+      'border:.5px solid var(--dsw-alias-border-l2,#494949);border-radius:9px;' +
+      'background:var(--dsw-alias-bg-layer-1,rgba(255,255,255,.03))}' +
+      '.dqp-scope-tab{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;height:24px;' +
+      'padding:0 12px;border:0;border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary,#b9b9b9);' +
+      'font:inherit;font-size:11px;line-height:1;font-weight:600;letter-spacing:.01em;white-space:nowrap;cursor:pointer;' +
+      'transition:background-color .14s ease,color .14s ease,box-shadow .14s ease}' +
+      '.dqp-scope-tab:hover:not(:disabled){color:var(--dsw-alias-label-primary,#eee);' +
+      'background:var(--dsw-alias-interactive-bg-hover,rgba(255,255,255,.08))}' +
+      '.dqp-scope-tab:focus-visible{outline:var(--dsw-focus-ring-width,2px) solid var(--dsw-focus-ring-color,var(--dsw-alias-brand-primary,#4c6fff));outline-offset:1px}' +
+      '.dqp-scope-tab-on,.dqp-scope-tab-on:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2,rgba(255,255,255,.1));' +
+      'color:var(--dsw-alias-label-primary,#eee);' +
+      'box-shadow:0 0 0 .5px var(--dsw-alias-border-l3,#5a5a5a),0 1px 2px var(--dsw-alias-bg-mask-2,rgba(0,0,0,.25))}' +
+      '.dqp-scope-tab:disabled{opacity:.45;cursor:default}' +
+      '.dqp-scope-label{flex:1 1 180px;min-width:0;font-size:11px;line-height:16px;' +
+      'color:var(--dsw-alias-label-tertiary,#9a9a9a);overflow-wrap:anywhere}' +
       '.dqp-section-head{display:flex;align-items:center;flex-wrap:wrap;gap:6px;min-height:26px;' +
       'padding-bottom:4px;border-bottom:.5px solid var(--dsw-alias-border-l2,#494949)}' +
       '.dqp-section-label{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:7px}' +
@@ -2068,6 +2337,9 @@ window.__ModuleLoader__.load({
       '.dqp-select{width:100%;min-width:0;height:36px;font-size:13px}' +
       '.dqp-btn{height:auto;min-height:36px;padding:6px 12px;line-height:16px}' +
       '.dqp-section{gap:6px}' +
+      '.dqp-scope{gap:6px}' +
+      '.dqp-scope-tab{height:36px;padding:0 16px;font-size:12px}' +
+      '.dqp-scope-label{flex:1 1 100%}' +
       '.dqp-section-head{gap:6px 8px}' +
       '.dqp-section-label{flex:1 1 100%;min-width:0}' +
       '.dqp-section-head .dqp-btn{flex:1 1 auto;min-width:0}' +
@@ -2285,6 +2557,44 @@ window.__ModuleLoader__.load({
         // hook order never depends on the phrase list or on the placement.
         var draft = typeof props.useInput === 'function' ? props.useInput(draftOf) : ''
         var attachments = typeof props.useInput === 'function' ? props.useInput(attachmentCountOf) : 0
+        // Project resolution reads the slot's session/workspace hooks when the
+        // host provides them. Every call is unconditional so a projectless
+        // session keeps the same hook count and degrades to global phrases.
+        var sessionId = typeof props.sessionId === 'string' ? props.sessionId : ''
+        var sessionCwd = typeof props.useSessions === 'function'
+          ? props.useSessions(function (state) {
+              var byId = state && state.byId
+              var session = byId && sessionId !== '' ? byId[sessionId] : null
+              return session && typeof session.cwd === 'string' ? session.cwd : ''
+            })
+          : ''
+        var workspacePath = typeof props.useWorkspaces === 'function'
+          ? props.useWorkspaces(function (state) {
+              var items = state && Array.isArray(state.items) ? state.items : []
+              for (var i = 0; i < items.length; i += 1) {
+                var workspace = items[i]
+                if (workspace && sessionId !== '' && Array.isArray(workspace.sessionIds) && workspace.sessionIds.indexOf(sessionId) >= 0) {
+                  return typeof workspace.path === 'string' ? workspace.path : ''
+                }
+              }
+              return ''
+            })
+          : ''
+        var workspaceTitle = typeof props.useWorkspaces === 'function'
+          ? props.useWorkspaces(function (state) {
+              var items = state && Array.isArray(state.items) ? state.items : []
+              for (var i = 0; i < items.length; i += 1) {
+                var workspace = items[i]
+                if (workspace && sessionId !== '' && Array.isArray(workspace.sessionIds) && workspace.sessionIds.indexOf(sessionId) >= 0) {
+                  return typeof workspace.title === 'string' ? workspace.title : ''
+                }
+              }
+              return ''
+            })
+          : ''
+        var project = resolveProject(sessionCwd, workspacePath, workspaceTitle)
+        recordActiveProject(project)
+        var projectPhrases = useProjectPhrases(project === null ? '' : project.key)
         var collapsed = useCollapsed()
         var autoHide = useAutoHide()
         var hidden = useHidden()
@@ -2314,7 +2624,8 @@ window.__ModuleLoader__.load({
         // Group look only exists on an open row: a folded row is a single pill,
         // so the style is preserved but not applied until it expands again.
         var groupMode = rowStyle === 'group' && !folded
-        var usable = phrases.filter(function (phrase) {
+        var scopedPhrases = projectPhrases.length > 0 ? projectPhrases.concat(phrases) : phrases
+        var usable = scopedPhrases.filter(function (phrase) {
           return phrase.text.trim() !== '' && phrase.hidden !== true
         })
 
@@ -2487,6 +2798,7 @@ window.__ModuleLoader__.load({
         }
 
         function handleManage() {
+          recordActiveProject(project)
           var opened = false
           try {
             opened = openManager()
@@ -2683,7 +2995,13 @@ window.__ModuleLoader__.load({
 
     function ManagerPage(props) {
       var t = resolveT(props)
-      var phrases = usePhrases(t)
+      var globalPhrases = usePhrases(t)
+      // The current project comes from the most recent session row render
+      // (and the gear handler records it again before opening this page).
+      var liveProject = activeProject
+      var projectAvailable = liveProject !== null && typeof liveProject.key === 'string' && liveProject.key !== ''
+      var projectKey = projectAvailable ? liveProject.key : ''
+      var projectPhrases = useProjectPhrases(projectKey)
       var placementNow = usePlacement()
       var clickNow = useClickMode()
       var rowHidden = useHidden()
@@ -2723,6 +3041,12 @@ window.__ModuleLoader__.load({
       var iconPickState = React.useState(null)
       var iconPick = iconPickState[0]
       var setIconPick = iconPickState[1]
+      var scopeState = React.useState('global')
+      var scope = scopeState[0]
+      var setScope = scopeState[1]
+      var effectiveScope = scope === 'project' && projectAvailable ? 'project' : 'global'
+      var phrases = effectiveScope === 'project' ? projectPhrases : globalPhrases
+      var projectName = projectAvailable ? liveProject.name : ''
 
       // A pending delete forgets itself so a stray click cannot remove a phrase later.
       React.useEffect(function () {
@@ -2735,6 +3059,39 @@ window.__ModuleLoader__.load({
         if (focusId !== null) setFocusId(null)
       }, [focusId])
 
+      React.useEffect(function () {
+        if (scope === 'project' && !projectAvailable) setScope('global')
+      }, [scope, projectAvailable])
+
+      function updateCurrentPhrase(index, patch) {
+        if (effectiveScope === 'project') updateProjectPhrase(projectKey, index, patch)
+        else updatePhrase(index, patch)
+      }
+
+      function insertCurrentPhrase() {
+        return effectiveScope === 'project' ? insertProjectPhrase(projectKey) : insertPhrase()
+      }
+
+      function removeCurrentPhrase(index) {
+        if (effectiveScope === 'project') removeProjectPhrase(projectKey, index)
+        else removePhrase(index)
+      }
+
+      function moveCurrentPhrase(index, delta) {
+        if (effectiveScope === 'project') moveProjectPhrase(projectKey, index, delta)
+        else movePhrase(index, delta)
+      }
+
+      function moveCurrentPhraseTo(from, to) {
+        if (effectiveScope === 'project') moveProjectPhraseTo(projectKey, from, to)
+        else movePhraseTo(from, to)
+      }
+
+      function replaceCurrentPhrases(next) {
+        if (effectiveScope === 'project') replaceProjectPhrases(projectKey, next)
+        else replacePhrases(next)
+      }
+
       /** Two-step maintenance actions: arm on the first click, run on the second. */
       function runPending(action, run) {
         if (pendingAction !== action) {
@@ -2746,6 +3103,7 @@ window.__ModuleLoader__.load({
       }
 
       function handleReset() {
+        if (effectiveScope !== 'global') return
         runPending('phrases', function () { resetPhrases(t) })
       }
 
@@ -2753,7 +3111,7 @@ window.__ModuleLoader__.load({
         runPending('clear', function () {
           setIconPick(null)
           setPendingDelete(null)
-          replacePhrases([])
+          replaceCurrentPhrases([])
         })
       }
 
@@ -2762,13 +3120,13 @@ window.__ModuleLoader__.load({
       }
 
       function handleAdd() {
-        var id = insertPhrase()
+        var id = insertCurrentPhrase()
         if (id !== null) setFocusId(id)
       }
 
       function handleDrop(index) {
         var from = dragRef.current
-        if (from !== null) movePhraseTo(from, index)
+        if (from !== null) moveCurrentPhraseTo(from, index)
         endDrag()
       }
 
@@ -2776,6 +3134,18 @@ window.__ModuleLoader__.load({
         dragRef.current = null
         setDragFrom(null)
         setDragOver(null)
+      }
+
+      function switchScope(next) {
+        if (next !== 'global' && next !== 'project') return
+        if (next === 'project' && !projectAvailable) return
+        if (next === effectiveScope) return
+        setScope(next)
+        setPendingAction(null)
+        setPendingDelete(null)
+        setIconPick(null)
+        setFocusId(null)
+        endDrag()
       }
 
       var rows = phrases.map(function (phrase, index) {
@@ -2849,7 +3219,7 @@ window.__ModuleLoader__.load({
                 'aria-label': t('manager.label'),
                 spellCheck: false,
                 autoFocus: focusId === phrase.id,
-                onChange: function (event) { updatePhrase(index, { label: event.target.value }) },
+                onChange: function (event) { updateCurrentPhrase(index, { label: event.target.value }) },
               }),
               isHidden
                 ? h('span', { className: 'dqp-badge dqp-badge-hidden' }, t('manager.hiddenBadge'))
@@ -2861,7 +3231,7 @@ window.__ModuleLoader__.load({
                   title: isHidden ? t('manager.show') : t('manager.hide'),
                   'aria-label': isHidden ? t('manager.show') : t('manager.hide'),
                   'aria-pressed': isHidden,
-                  onClick: function () { updatePhrase(index, { hidden: !isHidden }) },
+                  onClick: function () { updateCurrentPhrase(index, { hidden: !isHidden }) },
                 },
                 isHidden
                   ? h('svg', { width: 14, height: 14, viewBox: '0 0 24 24', fill: 'none', 'aria-hidden': true },
@@ -2877,7 +3247,7 @@ window.__ModuleLoader__.load({
                   title: t('manager.moveUp'),
                   'aria-label': t('manager.moveUp'),
                   disabled: index === 0,
-                  onClick: function () { movePhrase(index, -1) },
+                  onClick: function () { moveCurrentPhrase(index, -1) },
                 }, '\u2191'),
                 h('button', {
                   type: 'button',
@@ -2885,7 +3255,7 @@ window.__ModuleLoader__.load({
                   title: t('manager.moveDown'),
                   'aria-label': t('manager.moveDown'),
                   disabled: index === phrases.length - 1,
-                  onClick: function () { movePhrase(index, 1) },
+                  onClick: function () { moveCurrentPhrase(index, 1) },
                 }, '\u2193'),
                 h('button', {
                   type: 'button',
@@ -2898,7 +3268,7 @@ window.__ModuleLoader__.load({
                       return
                     }
                     setPendingDelete(null)
-                    removePhrase(index)
+                    removeCurrentPhrase(index)
                   },
                 }, deleting ? t('manager.deleteShort') : '\u2715'),
               ),
@@ -2911,7 +3281,7 @@ window.__ModuleLoader__.load({
               placeholder: t('manager.textPlaceholder'),
               'aria-label': t('manager.text'),
               spellCheck: false,
-              onChange: function (event) { updatePhrase(index, { text: event.target.value }) },
+              onChange: function (event) { updateCurrentPhrase(index, { text: event.target.value }) },
             }),
 
             h('div', { className: 'dqp-row-meta' },
@@ -2941,7 +3311,7 @@ window.__ModuleLoader__.load({
                         title: item.id,
                         'aria-label': item.id,
                         'aria-pressed': chosen,
-                        onClick: function () { updatePhrase(index, { icon: item.id }) },
+                        onClick: function () { updateCurrentPhrase(index, { icon: item.id }) },
                       }, phraseIcon(item.id))
                     }),
                   ),
@@ -2956,13 +3326,13 @@ window.__ModuleLoader__.load({
                       // Emoji are several code points long: keep the whole first
                       // glyph (grapheme), not just its first code point.
                       onChange: function (event) {
-                        updatePhrase(index, { icon: firstGrapheme(event.target.value) })
+                        updateCurrentPhrase(index, { icon: firstGrapheme(event.target.value) })
                       },
                     }),
                     h('button', {
                       type: 'button',
                       className: 'dqp-icon-clear',
-                      onClick: function () { updatePhrase(index, { icon: '' }) },
+                      onClick: function () { updateCurrentPhrase(index, { icon: '' }) },
                     }, t('manager.iconNone')),
                   ),
                   h('p', { className: 'dqp-icon-hint' }, t('manager.iconHint')),
@@ -3154,16 +3524,52 @@ window.__ModuleLoader__.load({
             }, pendingAction === 'settings' ? t('manager.resetSettingsConfirm') : t('manager.resetSettings')),
           ),
           h('div', { className: 'dqp-section' },
+            h('div', { className: 'dqp-scope' },
+              h('div', {
+                className: 'dqp-scope-tabs',
+                role: 'tablist',
+                'aria-label': t('manager.scope'),
+              },
+                h('button', {
+                  id: 'dqp-scope-global',
+                  type: 'button',
+                  role: 'tab',
+                  className: 'dqp-scope-tab' + (effectiveScope === 'global' ? ' dqp-scope-tab-on' : ''),
+                  'aria-selected': effectiveScope === 'global',
+                  onClick: function () { switchScope('global') },
+                }, t('manager.scopeGlobal')),
+                h('button', {
+                  id: 'dqp-scope-project',
+                  type: 'button',
+                  role: 'tab',
+                  className: 'dqp-scope-tab' + (effectiveScope === 'project' ? ' dqp-scope-tab-on' : ''),
+                  'aria-selected': effectiveScope === 'project',
+                  disabled: !projectAvailable,
+                  title: projectAvailable
+                    ? t('manager.scopeProjectName').replace('{name}', projectName)
+                    : t('manager.scopeHint'),
+                  onClick: function () { switchScope('project') },
+                }, t('manager.scopeProject')),
+              ),
+              h('label', {
+                className: 'dqp-scope-label',
+                id: 'dqp-scope-label',
+                htmlFor: 'dqp-scope-project',
+                title: projectAvailable ? liveProject.key : t('manager.scopeHint'),
+              }, projectAvailable
+                ? t('manager.scopeProjectName').replace('{name}', projectName)
+                : t('manager.scopeHint')),
+            ),
             h('div', { className: 'dqp-section-head' },
               h('div', { className: 'dqp-section-label' },
                 h('h3', { className: 'dqp-section-title' }, t('manager.phrases')),
                 h('span', { className: 'dqp-badge' }, t('manager.count').replace('{n}', String(phrases.length))),
               ),
-              h('button', {
+              effectiveScope === 'global' ? h('button', {
                 type: 'button',
                 className: 'dqp-btn' + (pendingAction === 'phrases' ? ' dqp-btn-warn' : ''),
                 onClick: handleReset,
-              }, pendingAction === 'phrases' ? t('manager.resetConfirm') : t('manager.reset')),
+              }, pendingAction === 'phrases' ? t('manager.resetConfirm') : t('manager.reset')) : null,
               h('button', {
                 type: 'button',
                 className: 'dqp-btn' + (pendingAction === 'clear' ? ' dqp-btn-warn' : ''),
