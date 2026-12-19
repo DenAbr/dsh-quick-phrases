@@ -1,5 +1,13 @@
 # 变更记录
 
+## 0.14.0
+
+- **短语支持全局 / 项目两级**：短语分「全局」与「当前项目」两级归属。全局短语沿用 `dsh.quick-phrases.v1`，原格式与原有短语不变（原有短语自动视为全局，默认两条「继续」「发版」也是全局）；项目短语存新键 `dsh.quick-phrases.projects.v1`，值为 `{ "<项目路径>": Phrase[] }`，只保存非空项目数组。项目键取当前会话 cwd（取不到时回退 workspace path，去尾部斜杠），项目显示名取 workspace 标题，否则用目录名。全局设置项仍为 11 项，未新增显示设置；存储键由 14 个增至 15 个。
+- **短语行合并顺序**：当前项目级短语在前、全局短语在后，两级都经过原有的 text 非空 / 单条 hidden 过滤，再套用最多显示、溢出方式、宽度拟合、自动收起与整排隐藏等既有逻辑；无项目时仍只显示全局短语。
+- **管理页分级切换**：设置页「快捷短语」的短语区块新增「全局 / 项目」两级分段标签；管理、新增、删除、隐藏、图标、拖动 / ↑ / ↓ 排序都只作用于当前选中级别，清空只清当前档；全局档保留「恢复默认短语」，项目档不提供该按钮；未识别到当前项目时项目档禁用并提示，从无项目入口打开设置页时只有全局可用。项目档旁显示当前项目名。
+- **独立存储订阅与降级**：全局与项目短语各自持有独立的 store 并订阅 `storage` 事件；未识别到项目时项目档降级为仅全局，不影响既有短语行行为。
+- **文档、卡片与版本同步**：`package.json` 版本升至 0.14.0，描述与七语 `locale/*.json` 卡片描述补充全局 / 项目两级；README、`docs/CONFIGURATION.md`、`docs/ARCHITECTURE.md`、`docs/DISPLAY.md`、`docs/DETAIL*.md` 同步两级管理、合并顺序、存储键与项目识别说明，并补充对应测试覆盖点。`index.json` 未改动（发布索引由另行流程处理）。
+
 ## 0.13.4
 
 - **确认兼容 DSH 0.3.0-rc.3**：本机已安装、npm 已发布的最新 DSH 为 0.3.0-rc.3，落在现有 `engines.dsh` 范围 `^0.2.2-rc.3 || ^0.3.0-rc.1` 内（semver 校验通过），范围无需改动。对照 v0.3.0-rc.2 → rc.3 升级指南（Chat 模式工具、computer-use 技能默认注册、CUA 默认开启、原生构建产物清理），没有条目触及本插件使用的 `conversation.composer.dock`、`conversation.input.dock`、`conversation.input.right`、`settings.section`、`settings.section.icon` 插槽，也没有触及 `window.__ModuleLoader__`、`webServer.register` 或 schemastery；客户端与 Host 代码无需改动。已用 rc.3 重跑 `node --check`（client.js / index.js）、`test/smoke.mjs` 与 JSON 校验，全部通过；用 rc.3 自带 Node 直接加载 `index.js`，`Config` / `CONFIG_PATH` / `apply` 均可导出。

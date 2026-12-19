@@ -78,6 +78,16 @@ Ouvrez **Paramètres → Phrases rapides**. La page comporte deux parties : onze
 
 > **Ajustement de conception pour petits écrans** : sur les écrans étroits (≤560px), le gestionnaire ne modifie que la mise en page — l'étiquette accompagne son menu déroulant, les explications restent complètes, les cibles tactiles s'agrandissent (textarea de 44px), les boutons de section partagent une ligne, les marges se resserrent et le long texte passe à la ligne n'importe où ; **aucun élément n'est supprimé et aucune fonction ne change** (mécanisme distinct de la suppression selon la largeur de la rangée, décrite plus haut).
 
+### Global et projet
+
+Les phrases ont deux niveaux, **Global** et le **projet courant**, que l'on change avec les onglets segmentés en haut du panneau des phrases :
+
+- **Global** : visible dans toutes les sessions ; les deux phrases par défaut `继续` / `发版` sont globales, et **Restaurer les phrases par défaut** ne restaure que ces deux intégrées ici.
+- **Projet** : n'apparaît que dans le projet courant ; le nom du projet s'affiche à côté des onglets (le titre de l'espace de travail ou, à défaut, le nom du dossier), et les phrases de projet sont enregistrées séparément pour chaque chemin de projet.
+- Gérer, ajouter, supprimer, masquer, icône et glisser / ↑ / ↓ pour réordonner n'agissent que sur le niveau sélectionné ; **Vider les phrases** ne vide que le niveau courant, et l'onglet Projet ne propose pas **Restaurer les phrases par défaut**.
+- La rangée affiche le résultat fusionné : **les phrases de projet d'abord, les phrases globales ensuite**, chaque niveau dans son propre ordre de liste ; le résultat passe ensuite par les règles existantes de masquage, de nombre maximal visible, d'ajustement de largeur et de repli automatique. Sans phrase de projet, seules les globales restent.
+- Si aucun projet courant n'est détecté (ou si la page est ouverte depuis une entrée sans projet), l'onglet Projet est désactivé avec un message et seul Global est disponible.
+
 **Paramètres de comportement** (appliqués dès la sélection, sans redémarrage). Valeurs, valeur par défaut et effet des onze paramètres :
 
 | Paramètre | Valeurs | Valeur par défaut | Effet |
@@ -103,12 +113,13 @@ Ouvrez **Paramètres → Phrases rapides**. La page comporte deux parties : onze
 - **Aperçu du bouton** : en bas de chaque carte, un aperçu en temps réel montre à quoi ressemble le bouton et combien de caractères il envoie, pour repérer un libellé trop large.
 - **Œil** : masque ou restaure cette phrase. Masquée, elle quitte la rangée et sa carte reste dans le gestionnaire avec le badge «已隐藏».
 - **✕** : le premier clic transforme seulement le bouton en «Confirmer» ; un second clic dans les quatre secondes supprime vraiment la phrase, pour éviter une suppression accidentelle.
-- **Ajouter une phrase** : ajoute une carte vide et place le curseur sur le libellé. Trois actions d'entretien : **Restaurer les phrases par défaut** (restaure les deux intégrées), **Vider les phrases** (les supprime toutes ; le bouton est grisé quand la liste est vide) et **Restaurer tous les paramètres** (remet les onze paramètres à Host Config / valeurs intégrées sans toucher aux phrases). Chacune passe en état de confirmation au premier clic et s'exécute au second.
+- **Ajouter une phrase** : ajoute une carte vide au niveau courant et place le curseur sur le libellé. Trois actions d'entretien : **Restaurer les phrases par défaut** (onglet Global uniquement ; restaure les deux intégrées), **Vider les phrases** (supprime uniquement le niveau courant ; le bouton est grisé quand cette liste est vide) et **Restaurer tous les paramètres** (remet les onze paramètres à Host Config / valeurs intégrées sans toucher aux phrases d'aucun niveau). Chacune passe en état de confirmation au premier clic et s'exécute au second.
 
 Les modifications sont enregistrées et appliquées immédiatement, sans redémarrage. Les phrases sont conservées dans le stockage local du navigateur (`localStorage`), avec l'isolation du stockage Web de DSH : changer de machine ou effacer les données du site les fait perdre. Chaque état correspond à une clé :
 
 ```text
 dsh.quick-phrases.v1             liste des phrases (id / label / text / hidden / icon)
+dsh.quick-phrases.projects.v1    phrases du projet ({ "<chemin du projet>": Phrase[] }, tableaux non vides uniquement)
 dsh.quick-phrases.placement.v1   position
 dsh.quick-phrases.click.v1       comportement au clic
 dsh.quick-phrases.collapsed.v1   état replié

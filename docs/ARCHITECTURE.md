@@ -9,6 +9,9 @@
 - [插槽](#插槽)
 - [数据层](#数据层)
   - [存储与订阅](#存储与订阅)
+  - [两级短语存储](#两级短语存储)
+  - [项目识别与 active project](#项目识别与-active-project)
+  - [短语合并与显示](#短语合并与显示)
   - [枚举开关工厂](#枚举开关工厂)
   - [短语行形态派生](#短语行形态派生)
   - [Host Config 桥接](#host-config-桥接)
@@ -74,15 +77,36 @@ return {
 
 各设置项的取值与默认值见 [配置参考](CONFIGURATION.md)，形态与窄屏行为见 [显示参考](DISPLAY.md)；本节只讲实现机制。
 
-十四个 store 都是模块级状态 + `localStorage`，不经过 Host（Host Config 只作为内存初始值，见下文）。各设置项对应的**存储键、取值与默认值**详见 [CONFIGURATION.md 的存储键一节](CONFIGURATION.md#存储键)。
+十五个 store 都是模块级状态 + `localStorage`，不经过 Host（Host Config 只作为内存初始值，见下文）。各设置项对应的**存储键、取值与默认值**详见 [CONFIGURATION.md 的存储键一节](CONFIGURATION.md#存储键)。
 
 ### 存储与订阅
 
-`usePhrases()` / `usePlacement()` / `useClickMode()` / `useCollapsed()` / `useAutoHide()` / `useHidden()` / `useManageEntry()` / `useRowStyle()` / `useChipBorder()` / `useChipDensity()` / `useChipContent()` / `useMaxCount()` / `useOverflowMode()` / `useCollapseEntry()` 是 `useState` + `subscribe` 的小包装，同时监听 `storage` 事件，多窗口之间也能同步。首次使用时按当前界面语言写入两条默认短语。
+`usePhrases()` / `usePlacement()` / `useClickMode()` / `useCollapsed()` / `useAutoHide()` / `useHidden()` / `useManageEntry()` / `useRowStyle()` / `useChipBorder()` / `useChipDensity()` / `useChipContent()` / `useMaxCount()` / `useOverflowMode()` / `useCollapseEntry()` 是 `useState` + `subscribe` 的小包装，同时监听 `storage` 事件，多窗口之间也能同步。全局短语仍由 `usePhrases()` 读取；项目短语由 `useProjectPhrases(projectKey)` 读取，两者各自维护 store、`useState` + `subscribe` 包装并监听 `storage` 事件。首次使用时按当前界面语言写入两条默认短语。
 
-短语条目里除了 `id` / `label` / `text` 还有一个 `hidden` 布尔值（`normalize()` 缺成 `false`）和一个 `icon` 字符串（`normalize()` 缺成 `''`，见下文「短语图标」）。短语行渲染前会滤掉 `hidden === true` 的条目，管理页则照常渲染并用 `dqp-row-muted` 变暗、加「已隐藏」徽标。
+短语条目里除了 `id` / `label` / `text` 还有一个 `hidden` 布尔值（`normalize()` 缺成 `false`）和一个 `icon` 字符串（`normalize()` 缺成 `''`，见下文「短语图标」）。全局与项目短语共用同一套条目结构、`normalize()` 与过滤规则。短语行渲染前会滤掉 `hidden === true` 的条目，管理页则照常渲染并用 `dqp-row-muted` 变暗、加「已隐藏」徽标。
 
 可见性判断也在 `DockChips` 里，顺序固定：先把 hook 全部跑完（数量不随状态变化），再依次判断位置、彻底隐藏、折叠、最多显示条数、溢出策略与宽度降级；`shed` 走 `fitRowToWidth`，`wrap` / `scroll` 保留全部允许项交给容器 CSS。
+
+### 两级短语存储
+
+短语按归属分两套存储，共用同一种 `Phrase` 条目结构：
+
+- 全局短语沿用 `dsh.quick-phrases.v1`，格式不变，原有短语升级后自动视为全局；默认两条「继续」「发版」也是全局。
+- 项目短语存 `dsh.quick-phrases.projects.v1`（`PROJECTS_KEY`），值为 `{ "<项目路径>": Phrase[] }`；写入时只保留非空项目数组，某个项目被清空后从对象里移除该键。
+
+全局与项目是两个独立的 store，各自订阅 `storage` 事件；`usePhrases()` 与 `useProjectPhrases()` 的 `storage` 监听同时覆盖 `STORAGE_KEY` 与 `PROJECTS_KEY`，任一窗口改动全局或某个项目的短语，其他窗口读到的对应级别会同步更新。
+
+### 项目识别与 active project
+
+项目键取当前会话的 cwd，取不到时回退 workspace path，并去掉尾部斜杠；项目显示名取 workspace 标题，没有标题时用路径的目录名。会话组件通过宿主提供的 `useSessions` / `useWorkspaces` 读取当前会话与项目信息，再由 `resolveProject(sessionCwd, workspacePath, workspaceTitle)` 归一成 `{ key, name }`。
+
+`Chips` 每次渲染把解析出的项目交给 `recordActiveProject()`，记录为模块级的 `activeProject`（没有项目时清掉）；管理页读取它作为「全局 / 项目」切换中项目档的上下文。项目档旁用 `.dqp-scope-label` 显示当前项目名，项目不可用时项目标签页禁用并显示提示，只有全局档可用；从没有项目的入口打开设置页时同样只有全局可用。
+
+### 短语合并与显示
+
+短语行取当前项目级短语在前、全局短语在后，合并后同一级内保持自己的列表顺序；随后两级统一经过原有的 text 非空与单条 `hidden` 过滤，再进入既有的最多显示、溢出策略（舍弃末尾 / 换行 / 横向滚动）、宽度拟合、自动收起与整排隐藏判断。`Chips` 里就是 `projectPhrases.concat(phrases)` 后再过滤；没有识别到当前项目时只有全局短语。合并只发生在渲染读取阶段，不合并写入存储，也不新增显示设置项。
+
+管理页中新增、删除、隐藏、图标、拖动 / ↑ / ↓ 排序与清空只作用于当前选中的级别；「恢复默认短语」只在全局档提供，项目档不提供该按钮；「恢复全部设置」仍只重置十一项全局设置，不动任何级别的短语。
 
 ### 枚举开关工厂
 
@@ -182,6 +206,7 @@ margin: 0 auto;
 - **状态与形态断言**：点「收起」写入 `collapsed.v1='1'` 且只剩 `.dqp-pill`；点胶囊回到 `'0'` 并恢复六个 chip；草稿出现时默认折成胶囊、展开后点第二条仍插到光标处；`autohide` 切到 `keep` 后草稿不再折叠；`#dqp-rowmode` 默认 `full`、选 `pill` 写 `collapsed='1'` 且 dock 只剩一个 `.dqp-pill`、选 `hidden` 写 `hidden='1'` 且整排组件返回 `null`（连胶囊都没有）、hidden 时改选 `pill` 会清掉 `hidden` 并折回胶囊、再选 `full` 把两个键都写成 `'0'` 并恢复六个 chip；管理页在 hidden 时显示「整排已隐藏」徽标与恢复提示。
 - **管理入口与单条隐藏**：`#dqp-manage` 默认 `text`（历史遗留的默认值，渲染的同样是齿轮 `svg`、无文字）、`icon` 同样渲染含 `svg` 且无文字、两者 `aria-label` 都是「管理」、`hidden` 时行尾没有管理 chip 但短语 chips 照常渲染，且三态分别持久化到 `manage.v1`。隐藏一条后短语行少一个 chip、管理页仍是四张卡片且第一张带 `dqp-row-muted`；字典还有一条 zh/en 键集合完全对称的断言。
 - **按钮组与图标（0.11.0 追加）**：`#dqp-rowmode` 依次提供 `full` / `group` / `pill` / `hidden` 四项；选 `group` 写 `rowstyle.v1='group'`、把 `collapsed` 归 `'0'` 且不写 `hidden`，dock 里渲染出唯一一个 `.dqp-group` 容器、容器内短语按钮带 `data-dqp-phrase-id` 且可点击写入草稿，同时「收起」与管理齿轮也在同一分段容器内并按宽度拟合出现；从 group 切到 `full` / `pill` 会把 `rowstyle` 写回 `'row'`；短语 `icon` 是内置名时渲染 `svg`、是 emoji 时作为按钮文本渲染、内联编辑标签时保留原 `icon` 字段；管理页图标选择器点开后恰好有 12 个 `dqp-icon-choice`。
+- **全局 / 项目两级（0.14.0 追加）**：覆盖全局键格式不变且原有短语视为全局、默认两条属于全局；项目键只保留非空项目数组、项目键的 cwd 回退与去尾部斜杠、显示名的 workspace 标题回退；短语行按项目在前、全局在后合并并继续应用 text 非空 / 单条 hidden 过滤与既有显示规则；管理页切换只作用于当前档、「恢复默认短语」仅全局档提供、项目档清空不影响全局；未识别到项目时项目档禁用并提示、只有全局可用；全局与项目分别订阅 `storage` 事件。
 
 与宽度降级相关的断言走测试探针 `window.__DQP_WIDTH_FIT__`（`fit` 纯函数 + `setAvailableWidth` / `setChipWidths` / `setTrailingWidths` 注入宽度 + `reset` 复位；沙箱没有 DOM / ResizeObserver，由探针代替真实测量）：纯函数 `fit` 依次覆盖**四级**——够宽全部保留 → 稍窄先丢 `collapse` → 更窄丢 `manage` → 再窄短语从末尾往前逐个减少 → 极窄只剩 1 个短语且两个尾部控件都没了；另测 `manage:false` 入参恒不渲染管理、无短语时收起与管理仍可达。DOM 渲染段用探针固定每个胶囊宽度，按几个宽度档位（渲染名前缀 `wf-`）断言存活 chip 的数量与顺序，末尾 `reset()` 恢复真实测量。
 

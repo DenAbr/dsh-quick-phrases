@@ -78,6 +78,16 @@ Abra **Configurações → Frases rápidas**. A página tem duas partes: onze co
 
 > **Ajuste de design para telas pequenas**: em telas estreitas (≤560px) o gerenciador apenas refina o layout — o rótulo fica ao lado do menu suspenso, as explicações permanecem completas, os alvos de toque crescem (textarea de 44px), os botões da seção dividem uma linha, as margens são reduzidas e o texto longo quebra em qualquer ponto; **nenhum elemento é removido e nenhuma funcionalidade muda** (mecanismo diferente do descarte por largura da fila, descrito acima).
 
+### Global e projeto
+
+As frases têm dois níveis, **Global** e o **projeto atual**, alternados pelas abas segmentadas no topo do painel de frases:
+
+- **Global**: aparece em todas as sessões; as duas frases padrão `继续` / `发版` são globais, e **Restaurar frases padrão** restaura apenas essas duas integradas aqui.
+- **Projeto**: aparece apenas no projeto atual; ao lado das abas aparece o nome do projeto (o título da área de trabalho ou, na falta dele, o nome da pasta), e as frases do projeto são salvas separadamente por caminho do projeto.
+- Gerenciar, adicionar, excluir, ocultar, ícone e arrastar / ↑ / ↓ para reordenar atuam apenas no nível selecionado; **Limpar frases** limpa somente o nível atual, e a aba de projeto não oferece **Restaurar frases padrão**.
+- A linha mostra o resultado combinado: **primeiro as frases do projeto, depois as globais**, cada nível na própria ordem da lista; em seguida valem as regras existentes de ocultação, máximo visível, ajuste de largura e recolhimento automático. Sem frases de projeto, restam apenas as globais.
+- Quando nenhum projeto atual é detectado (ou a página é aberta por uma entrada sem projeto), a aba de projeto fica desativada com um aviso e só Global fica disponível.
+
 **Configurações de comportamento** (aplicadas ao selecionar, sem reiniciar). Valores, valor padrão e efeito das onze:
 
 | Opção | Valores | Padrão | Efeito |
@@ -103,12 +113,13 @@ Abra **Configurações → Frases rápidas**. A página tem duas partes: onze co
 - **Prévia do botão**: no rodapé de cada cartão, uma prévia em tempo real mostra como o botão fica e quantos caracteres ele envia, para perceber se o rótulo está largo demais.
 - **Olho**: oculta ou restaura a frase. Oculto, o botão desaparece da linha e o cartão permanece no gerenciador com o selo «已隐藏».
 - **✕**: o primeiro clique apenas transforma o botão em «Confirmar»; um segundo clique em até quatro segundos realmente exclui a frase, evitando exclusões acidentais.
-- **Adicionar frase** acrescenta um cartão vazio e coloca o cursor no rótulo. Há três ações de manutenção: **Restaurar frases padrão** (restaura as duas integradas), **Limpar frases** (remove todas; o botão fica esmaecido quando a lista está vazia) e **Restaurar todas as configurações** (devolve as onze configurações a Host Config / padrões integrados sem tocar nas frases). Cada uma entra no estado de confirmação no primeiro clique e executa no segundo.
+- **Adicionar frase** acrescenta um cartão vazio no nível atual e coloca o cursor no rótulo. Há três ações de manutenção: **Restaurar frases padrão** (somente na aba Global; restaura as duas integradas), **Limpar frases** (remove somente o nível atual; o botão fica esmaecido quando a lista desse nível está vazia) e **Restaurar todas as configurações** (devolve as onze configurações a Host Config / padrões integrados sem tocar nas frases de nenhum nível). Cada uma entra no estado de confirmação no primeiro clique e executa no segundo.
 
 As alterações são salvas e aplicadas imediatamente, sem reiniciar. As frases ficam no armazenamento local do navegador (`localStorage`), com o isolamento de armazenamento web do DSH — trocar de máquina ou limpar os dados do site faz com que se percam. Cada estado corresponde a uma chave:
 
 ```text
 dsh.quick-phrases.v1             lista de frases (id / label / text / hidden / icon)
+dsh.quick-phrases.projects.v1    frases do projeto ({ "<caminho do projeto>": Phrase[] }, somente matrizes não vazias)
 dsh.quick-phrases.placement.v1   posição
 dsh.quick-phrases.click.v1       comportamento de clique
 dsh.quick-phrases.collapsed.v1   estado recolhido
